@@ -109,6 +109,8 @@ export const store = {
     enabled: true,
     hideDisconnected: false,
     hideDisabled: false,
+    liveListen: false,
+    liveListenMic: null,
   } as Mixer,
   hotkeySounds: true,
   hotkeys: new Map<HotkeyAction, HotkeyItem>(),
@@ -379,7 +381,7 @@ export const apply = (msg: HostToMain): void => {
       break;
     case 'mixer':
       store.mixer = msg.mixer;
-      mark('mixer');
+      mark('mixer', 'features');
       break;
     case 'hotkeys':
       applyHotkeys(msg.hotkeys);

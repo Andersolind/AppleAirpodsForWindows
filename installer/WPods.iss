@@ -39,7 +39,7 @@ OutputBaseFilename=WPods-Setup
 [Tasks]
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 Name: startup; Description: "Start WPods when I sign in"; Check: IsFirstInstall
-Name: autoupdate; Description: "Keep WPods up to date automatically"
+Name: autoupdate; Description: "Keep WPods up to date automatically"; Check: AutoUpdateOffered
 
 [InstallDelete]
 ; Service files the previous update moved aside while the service used them (see MoveServiceFilesAside).
@@ -957,6 +957,12 @@ begin
       'WPods cannot connect to your AirPods until it is.' + #13#10#13#10 +
       'Run Setup again to retry. Details are in the setup log:' + #13#10 + '%s', [Code, ExpandConstant('{log}')]),
       mbError, MB_OK, IDOK);
+end;
+
+// Official releases lack this build's MediaTek MT6639 support (see Updater.Supported).
+function AutoUpdateOffered: Boolean;
+begin
+  Result := False;
 end;
 
 // The service reads this value and the app's switch changes it; a silent update keeps the current choice.

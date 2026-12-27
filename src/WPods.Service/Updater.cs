@@ -28,6 +28,12 @@ internal enum UpdateStatus : byte
 /// </summary>
 internal sealed class Updater : IDisposable
 {
+    /// <summary>
+    /// Off in this build: official releases lack its MediaTek MT6639 (0489:E13A) firmware loader, so installing one
+    /// could leave Bluetooth without a working adapter. Update by merging upstream and building again.
+    /// </summary>
+    public static bool Supported => false;
+
     private const string LatestRelease = "https://api.github.com/repos/FPNDev/wpods/releases/latest";
     private const string AssetName = "WPods-Setup.exe";
     private const string StagedValue = "UpdateStaged";      // "version|file|sha256"
@@ -57,6 +63,11 @@ internal sealed class Updater : IDisposable
     public Updater(Action changed)
     {
         _changed = changed;
+        if (!Supported)
+        {
+            _timer = new Timer(_ => { }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            return;
+        }
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("WPods", Current.ToString(3)));
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         if (Staged() is { } staged && staged.Version > Current)
@@ -76,7 +87,7 @@ internal sealed class Updater : IDisposable
     /// <summary>Auto-install new versions (Setup's checkbox, then the app's switch); on when not set.</summary>
     public static bool Auto
     {
-        get => Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey)?.GetValue("AutoUpdate") is not int v || v != 0;
+        get => Supported && (Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey)?.GetValue("AutoUpdate") is not int v || v != 0);
         set
         {
             using RegistryKey key = Registry.LocalMachine.CreateSubKey(RadioDriver.StateKey);
@@ -119,7 +130,7 @@ internal sealed class Updater : IDisposable
     /// <summary>Installs a downloaded update when the app starts; the app closes for Setup and is reopened.</summary>
     public void AppStarted()
     {
-        if (Staged() is { } staged && staged.Version > Current && AttemptsFor(staged.Version) < MaxAttempts)
+        if (Supported && Staged() is { } staged && staged.Version > Current && AttemptsFor(staged.Version) < MaxAttempts)
         {
             Log.Info("update", $"the app started with {staged.Version} downloaded: installing it now");
             UpdateNow();
@@ -138,7 +149,7 @@ internal sealed class Updater : IDisposable
     /// </summary>
     public static bool InstallStagedAtStart(Action failed)
     {
-        if (Staged() is not { } staged)
+        if (!Supported || Staged() is not { } staged)
         {
             return false;
         }
@@ -184,6 +195,10 @@ internal sealed class Updater : IDisposable
     // One run at a time: check, download when auto-update is on or on "Update now", install at once only for the latter.
     private async Task RunAsync()
     {
+        if (!Supported)
+        {
+            return;
+        }
         lock (_lock)
         {
             if (_working)

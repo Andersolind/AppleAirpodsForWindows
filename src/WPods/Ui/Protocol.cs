@@ -278,12 +278,12 @@ internal sealed class MessageWriter
     /// "mixer": the endpoint list in <see cref="Mixer.Devices"/> order with each one's pick and volume, and the page
     /// filters. A pair's Hands-Free mic is left out while that pair's Hands-Free is disabled, unless it is picked.
     /// </summary>
-    public static void WriteMixer(Utf8JsonWriter w, IReadOnlyList<MixerDevice> devices, SettingsStore settings, UiPrefs prefs)
+    public static void WriteMixer(Utf8JsonWriter w, Mixer mixer, SettingsStore settings, UiPrefs prefs)
     {
         MixerConfig config = settings.Mixer;
         w.WriteStartObject("mixer");
         w.WriteStartArray("devices");
-        foreach (MixerDevice device in devices)
+        foreach (MixerDevice device in mixer.Devices)
         {
             bool on = config.Sources.Contains(device.Id);
             if (device.Pair != 0 && !on && settings.Get(device.Pair).DisableHandsFree)
@@ -303,6 +303,9 @@ internal sealed class MessageWriter
         w.WriteBoolean("enabled", config.Enabled);
         w.WriteBoolean("hideDisconnected", prefs.MixerHideDisconnected);
         w.WriteBoolean("hideDisabled", prefs.MixerHideDisabled);
+        (bool listening, string? mic) = mixer.LiveListen;
+        w.WriteBoolean("liveListen", listening);
+        w.WriteString("liveListenMic", mic);
         w.WriteEndObject();
     }
 

@@ -62,6 +62,8 @@ public sealed class AapSession : IAsyncDisposable
     private readonly SemaphoreSlim _heartRateGate = new(1, 1);
     // Serializes Hearing Aid and Media Assist changes: each computes the shared Hearing Assist (0x33) from the state.
     private readonly SemaphoreSlim _hearingGate = new(1, 1);
+    // Hearing Aid was turned on although the AirPods reported it as not set up; turning it off restores that report.
+    private bool _hearingAidForced;
     private readonly CancellationTokenSource _life = new();
     private readonly Lock _stateLock = new();
     private TaskCompletionSource? _firstPacket;
@@ -383,7 +385,8 @@ public sealed class AapSession : IAsyncDisposable
     /// </summary>
     private async Task<bool> SetHearingModesAsync(bool? hearingAid, bool? calls, bool? media, CancellationToken ct)
     {
-        if (State.HearingAidEnrolled != true)
+        // Not set up (false) still allows trying Hearing Aid itself; Media Assist needs the set-up profile.
+        if (State.HearingAidEnrolled is not { } enrolled || (!enrolled && hearingAid is null))
         {
             throw new InvalidOperationException("Hearing Aid has not been reported as configured on this AirPods device.");
         }
@@ -400,7 +403,17 @@ public sealed class AapSession : IAsyncDisposable
             bool assistCalls = calls ?? s.MediaAssistCalls == true;
             bool assistMedia = media ?? s.MediaAssistMedia == true;
             List<byte[]> modes = [];
-            if (s.HearingAidEnabledByte != Aap.Bool(aid))
+            if (aid && s.HearingAidEnrolled == false)
+            {
+                Log.Warn("aap", "hearing aid requested although the AirPods report it as not set up");
+                _hearingAidForced = true;
+                modes.Add(Aap.HearingAid(true));
+            }
+            else if (!aid && _hearingAidForced)
+            {
+                modes.Add(Aap.HearingAidNotSetUp);
+            }
+            else if (s.HearingAidEnrolled == true && s.HearingAidEnabledByte != Aap.Bool(aid))
             {
                 modes.Add(Aap.HearingAid(aid));
             }
@@ -440,6 +453,10 @@ public sealed class AapSession : IAsyncDisposable
         }
         finally
         {
+            if (State.HearingAidEnrolled == false)
+            {
+                _hearingAidForced = false;
+            }
             _hearingGate.Release();
         }
     }

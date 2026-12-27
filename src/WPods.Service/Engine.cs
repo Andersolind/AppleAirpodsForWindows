@@ -12,6 +12,8 @@ internal sealed class Engine
 {
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan HealthySession = TimeSpan.FromSeconds(60);
+    // How long the native driver gets to start a chip that did not answer through WinUSB.
+    private static readonly TimeSpan NativeStart = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan VirtualAdapterCheck = TimeSpan.FromSeconds(30);
     // After a wake: how long the adapter is watched for lost state, and how long a command may wait for its answer.
     private static readonly TimeSpan ResumeWatch = TimeSpan.FromSeconds(20);
@@ -645,6 +647,7 @@ internal sealed class Engine
             SetState(ServiceState.Starting, "");
             DateTime started = DateTime.UtcNow;
             bool failed;
+            bool chipNotReady = false;
             try
             {
                 // Before every attach: installing usbip-win2 again, also while the service runs, turns the task back on.
@@ -660,6 +663,7 @@ internal sealed class Engine
             {
                 Log.Error("engine", "takeover failed", e);
                 failed = true;
+                chipNotReady = e is ChipNotReadyException;
             }
             if (_stop.IsCancellationRequested)
             {
@@ -682,6 +686,15 @@ internal sealed class Engine
                 }
             }
             SetState(ServiceState.Starting, "");
+            if (chipNotReady)
+            {
+                // Seen on MT6639 when the service restarts while the chip runs: it stays silent on WinUSB until its
+                // native driver has started it once. The next takeover binds WinUSB again.
+                Log.Info("engine", "the chip did not answer: starting it with its native driver, then trying again");
+                RestoreNative();
+                WaitRetry(NativeStart);
+                continue;
+            }
             WaitRetry(TimeSpan.FromSeconds(2));
         }
     }
@@ -689,6 +702,7 @@ internal sealed class Engine
     // Runs one takeover until the radio or its USB/IP connection goes away; returns why it ended.
     private string RunSession(string id)
     {
+        MediaTekFirmware? firmware = RadioCompatibility.UsesMediaTekFirmware(id) ? MediaTekBootstrap.ReadInstalledFirmware() : null;
         lock (_bindLock)
         {
             RadioDriver.StoredInstance = id;
@@ -755,6 +769,10 @@ internal sealed class Engine
         int port;
         try
         {
+            if (firmware is not null)
+            {
+                MediaTekBootstrap.Initialize(device, firmware, _stop.Token);
+            }
             // Forget hidden audio nodes of virtual adapters with another serial; this one's carry the audio endpoints
             // and their settings.
             int stale = 0;
@@ -915,11 +933,17 @@ internal sealed class Engine
         string path = RadioDriver.DevicePath(id);
         // A serial number from the real adapter's instance ID: stable for this adapter in this USB port.
         string serial = "WPODS" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(id.ToUpperInvariant())), 0, 8);
+        bool initializedFirmware = RadioCompatibility.UsesMediaTekFirmware(id);
+        if (initializedFirmware)
+        {
+            // A distinct, stable instance avoids reusing usbccgp and the vendor filter from the old composite proxy.
+            serial += "M";
+        }
         for (int i = 0; ; i++)
         {
             try
             {
-                return WinUsbDevice.Open(path, RadioDriver.IsFunction(id), serial);
+                return WinUsbDevice.Open(path, RadioDriver.IsFunction(id), serial, initializedFirmware);
             }
             catch (Win32Exception e) when (i < 30 && !stop.IsCancellationRequested)
             {

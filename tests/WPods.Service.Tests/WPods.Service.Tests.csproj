@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pure compatibility code: never opens a device or changes a driver. -->
+    <Compile Include="../../src/WPods.Service/RadioCompatibility.cs" Link="RadioCompatibility.cs" />
+    <Compile Include="../../src/WPods.Service/UsbFunctionDescriptors.cs" Link="UsbFunctionDescriptors.cs" />
+    <Compile Include="../../src/WPods.Service/MediaTekFirmware.cs" Link="MediaTekFirmware.cs" />
+    <Compile Include="../../src/WPods/Core/Aap.cs" Link="Aap.cs" />
+    <Compile Include="../../src/WPods/Core/DeviceState.cs" Link="DeviceState.cs" />
+    <Compile Include="../../src/WPods/Core/Models.cs" Link="Models.cs" />
+  </ItemGroup>
+</Project>

@@ -77,7 +77,7 @@ internal sealed unsafe partial class WinUsbDevice : IDisposable
     /// </summary>
     public string Serial { get; private set; } = "";
 
-    public static WinUsbDevice Open(string path, bool function, string serial)
+    public static WinUsbDevice Open(string path, bool function, string serial, bool initializedFirmware = false)
     {
         SafeFileHandle file = CreateFile(path, 0xC0000000, 3, 0, 3, 0x40000000 /* FILE_FLAG_OVERLAPPED */, 0);
         if (file.IsInvalid)
@@ -127,7 +127,7 @@ internal sealed unsafe partial class WinUsbDevice : IDisposable
             }
             if (function)
             {
-                dev.ShowFunctionOnly();
+                dev.ShowFunctionOnly(initializedFirmware);
             }
             // USB 2.0 at most: a higher bcdUSB (some Intel adapters report 0x0250) makes Windows' hub driver demand a
             // BOS descriptor and apply stricter rules to the virtual device, which usbip-win2 shows as High-Speed.
@@ -148,70 +148,31 @@ internal sealed unsafe partial class WinUsbDevice : IDisposable
     }
 
     // Rebuilds the device and configuration descriptors for this function alone.
-    private void ShowFunctionOnly()
+    private void ShowFunctionOnly(bool initializedFirmware)
     {
         var numbers = new List<byte>();
         byte* desc = stackalloc byte[9];
         foreach (nint h in _interfaces)
         {
-            if (WinUsb_QueryInterfaceSettings(h, 0, desc))
+            if (!WinUsb_QueryInterfaceSettings(h, 0, desc))
             {
-                numbers.Add(desc[2]);
+                throw new Win32Exception();
             }
+            numbers.Add(desc[2]);
         }
         _realInterfaces = [.. numbers];
-        byte[] c = ConfigDescriptor;
-        var o = new List<byte>(c.AsSpan(0, Math.Min(9, c.Length)).ToArray());
         // usbccgp leaves the interface association out of a function's configuration: one of several interfaces gets a
         // Bluetooth one back, so Windows enumerates it as composite with function MI_00 (as MediaTek's INF expects),
-        // and a renumbered one (Apple's MI_02) gets Windows' own driver.
-        bool composite = _realInterfaces.Length > 1;
-        if (composite)
-        {
-            o.AddRange([8, 0x0B, 0, (byte)_realInterfaces.Length, 0xE0, 0x01, 0x01, 0]);
-        }
-        int current = -1;
-        for (int at = c[0]; at + 2 <= c.Length && c[at] > 0; at += c[at])
-        {
-            byte type = c[at + 1];
-            if (type == 0x0B)
-            {
-                continue;
-            }
-            if (type == 0x04)
-            {
-                current = Array.IndexOf(_realInterfaces, c[at + 2]);
-            }
-            if (current < 0)
-            {
-                continue;
-            }
-            byte[] d = c.AsSpan(at, Math.Min(c[at], c.Length - at)).ToArray();
-            if (type == 0x04)
-            {
-                d[2] = (byte)current;
-            }
-            o.AddRange(d);
-        }
-        byte[] config = [.. o];
-        BinaryPrimitives.WriteUInt16LittleEndian(config.AsSpan(2), (ushort)config.Length);
-        config[4] = (byte)_realInterfaces.Length;
-        config[7] &= unchecked((byte)~0x20); // no remote wakeup over USB/IP
-        ConfigDescriptor = config;
-        if (composite)
-        {
-            DeviceDescriptor[4] = 0xEF; // miscellaneous / common class / interface association
-            DeviceDescriptor[5] = 0x02;
-        }
-        else
-        {
-            DeviceDescriptor[4] = 0xE0; // wireless controller / RF / Bluetooth programming interface
-            DeviceDescriptor[5] = 0x01;
-        }
-        DeviceDescriptor[6] = 0x01;
-        DeviceDescriptor[17] = 1;
+        // and a renumbered one (Apple's MI_02) gets Windows' own driver. When WPods initializes the firmware, expose a
+        // plain Bluetooth device so the OEM filter does not attempt another firmware download on the proxy.
+        bool composite = !initializedFirmware && _realInterfaces.Length > 1;
+        ConfigDescriptor = UsbFunctionDescriptors.Build(DeviceDescriptor, ConfigDescriptor, _realInterfaces, composite);
         IsFunction = true;
         Log.Info("usb", $"function of a combined device: interfaces {string.Join(",", _realInterfaces)} shown as 0..{_realInterfaces.Length - 1}{(composite ? ", composite" : "")}");
+        if (initializedFirmware)
+        {
+            Log.Info("usb", "MediaTek firmware initialization in WPods, standard Windows Bluetooth proxy");
+        }
     }
 
     /// <summary>Win32 errors that mean the device is gone (unplugged, re-enumerated, or taken by another driver).</summary>

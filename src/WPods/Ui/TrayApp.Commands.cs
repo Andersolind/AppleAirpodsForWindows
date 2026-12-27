@@ -126,6 +126,13 @@ internal sealed partial class TrayApp
                 || (m.Value.ValueKind == JsonValueKind.String && MicCatalog.FindEnhancement(m.Value.GetString()!) is not null):
                 SaveMicConfig(_settings.Mic with { Enhancement = m.Value.GetString() });
                 break;
+            case "setLiveListen" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                if (!_mixer.SetLiveListen(m.Value.GetBoolean()))
+                {
+                    SendToast("liveListenFailed", 0);
+                }
+                SendMixer();
+                break;
             case "setMixerSource" when m.Id is not null && m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 _mixer.SetPicked(m.Id, m.Value.GetBoolean());
                 SendMixer();

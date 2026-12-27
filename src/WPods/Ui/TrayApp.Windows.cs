@@ -279,7 +279,7 @@ internal sealed partial class TrayApp
         w.WriteString("mic", MessageWriter.Camel(_micStatus));
         MessageWriter.WriteMicCatalog(w);
         MessageWriter.WriteMicConfig(w, "micConfig", _settings.Mic);
-        MessageWriter.WriteMixer(w, _mixer.Devices, _settings, _prefs);
+        MessageWriter.WriteMixer(w, _mixer, _settings, _prefs);
         MessageWriter.WriteHotkeys(w, _hotkeys, _settings.Hotkeys.Sounds);
         w.WriteBoolean("visible", _mainShown);
         PostMain(_writer.End());

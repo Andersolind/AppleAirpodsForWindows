@@ -49,6 +49,8 @@ public sealed unsafe partial class Mixer : IDisposable
     private HashSet<string> _ownMicIds = [];
     private HashSet<ulong> _pairs = [];
     private ulong _target;
+    // Live Listen: the input played at full level whatever the picks say. Never saved, so no mic opens by itself.
+    private string? _listen;
     private bool _refreshPending;
     private bool _refreshing;
     private bool _disposed;
@@ -96,6 +98,74 @@ public sealed unsafe partial class Mixer : IDisposable
                 return _devices;
             }
         }
+    }
+
+    /// <summary>Live Listen: whether it plays, and the name of the mic it plays or would play (null: no usable mic).</summary>
+    public (bool On, string? Mic) LiveListen
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return (_listen is not null, (_listen is { } id ? _devices.FirstOrDefault(d => d.Id == id) : ListenMicLocked())?.Name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Plays a microphone of this PC in the attached pair until turned off, or until the pair or the mic goes away.
+    /// False when it cannot start: no pair attached or no usable mic.
+    /// </summary>
+    public bool SetLiveListen(bool on)
+    {
+        lock (_lock)
+        {
+            if (_disposed || on == (_listen is not null))
+            {
+                return !_disposed;
+            }
+            if (!on)
+            {
+                StopListenLocked("turned off");
+                return true;
+            }
+            if (!_available || _target == 0 || ListenMicLocked() is not { } mic)
+            {
+                Log.Warn("mixer", "live listen not started: no AirPods attached or no usable microphone");
+                return false;
+            }
+            _listen = mic.Id;
+            SetSource(mic.Id, 100);
+            Log.Info("mixer", $"live listen on: {mic.Id}");
+            return true;
+        }
+    }
+
+    // A mic ticked on the Mixer page, else the first one; never the AirPods' own.
+    private MixerDevice? ListenMicLocked()
+    {
+        IReadOnlySet<string> picked = _settings.Mixer.Sources;
+        MixerDevice[] mics = [.. _devices.Where(d => d is { Flow: MixerFlow.Input, State: MixerState.Active, Pair: 0, OwnMic: false })];
+        return mics.FirstOrDefault(d => picked.Contains(d.Id)) ?? mics.FirstOrDefault();
+    }
+
+    private void StopListenLocked(string why)
+    {
+        if (_listen is not { } id)
+        {
+            return;
+        }
+        _listen = null;
+        MixerConfig config = _settings.Mixer;
+        if (config.Enabled && config.Sources.Contains(id))
+        {
+            SetSource(id, config.Volume(id));
+        }
+        else
+        {
+            RemoveSource(id);
+        }
+        Log.Info("mixer", $"live listen off: {why}");
     }
 
     /// <summary>Picks or unpicks a listed endpoint; its volume is kept either way.</summary>
@@ -222,6 +292,11 @@ public sealed unsafe partial class Mixer : IDisposable
             return;
         }
         _target = address;
+        if (_listen is not null)
+        {
+            StopListenLocked("the AirPods changed or disconnected");
+            ThreadPool.QueueUserWorkItem(static s => s.Changed?.Invoke(), this, preferLocal: false);
+        }
         int hr = wpn_mixer_set_target(address);
         Log.Info("mixer", $"output {(address == 0 ? "none" : Mac.Format(address))}, hr=0x{hr:X8}");
         UpdateDirectLocked();
@@ -353,6 +428,10 @@ public sealed unsafe partial class Mixer : IDisposable
             _ids = ids;
             _ownMicIds = ownMicIds;
             _pairs = pairs;
+            if (_listen is { } listen && !found.Exists(d => d.Id == listen && d.State == MixerState.Active))
+            {
+                StopListenLocked("the microphone is gone");
+            }
             ForgetGoneLocked();
             UpdateDirectLocked();
         }
@@ -393,6 +472,10 @@ public sealed unsafe partial class Mixer : IDisposable
         {
             return;
         }
+        if (id == _listen)
+        {
+            percent = 100;
+        }
         // Squared: a roughly even loudness step across the slider (50% = -12 dB).
         float level = percent / 100f;
         int hr = wpn_mixer_set_source(id, level * level);
@@ -404,7 +487,7 @@ public sealed unsafe partial class Mixer : IDisposable
 
     private void RemoveSource(string id)
     {
-        if (_available)
+        if (_available && id != _listen)
         {
             wpn_mixer_remove_source(id);
         }

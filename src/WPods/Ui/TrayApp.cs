@@ -619,7 +619,7 @@ internal sealed partial class TrayApp : ApplicationContext
     private void SendMixer()
     {
         Utf8JsonWriter w = _writer.Begin("mixer");
-        MessageWriter.WriteMixer(w, _mixer.Devices, _settings, _prefs);
+        MessageWriter.WriteMixer(w, _mixer, _settings, _prefs);
         PostMain(_writer.End());
     }
 
@@ -823,12 +823,17 @@ internal sealed partial class TrayApp : ApplicationContext
     // Native menu, rebuilt on each open so labels and the startup check are current.
     private void ShowTrayMenu()
     {
-        int choice = TrayMenu.Show(_host.Handle, Text("tray.open"), Text("tray.startup"), StartupRegistration.IsEnabled(), Text("tray.quit"));
+        bool? hearingAid = _connections.Session?.State is { HearingAidEnrolled: true } s
+            && (s.Capabilities & DeviceCapabilities.HearingAid) != 0 ? s.HearingAidEnabled : null;
+        int choice = TrayMenu.Show(_host.Handle, Text("tray.open"), Text("features.hearingAid"), hearingAid, Text("tray.startup"), StartupRegistration.IsEnabled(), Text("tray.quit"));
         Log.Info("ui", $"tray menu choice {choice}");
         switch (choice)
         {
             case TrayMenu.Open:
                 ShowMain();
+                break;
+            case TrayMenu.HearingAid when hearingAid is { } on:
+                RunCommand((session, ct) => new ValueTask<bool>(session.SetHearingAidAsync(!on, ct)), Dirty.Settings);
                 break;
             case TrayMenu.Startup:
                 ToggleStartupFromTray();

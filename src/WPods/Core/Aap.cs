@@ -78,6 +78,9 @@ internal static class Aap
     /// <summary>0x2C: byte 7 = enrolled (always 01 when sent), byte 8 = enabled.</summary>
     public static byte[] HearingAid(bool on) => Setting(HearingAidId, 0x01, Bool(on));
 
+    /// <summary>0x2C back to "never set up": undoes a <see cref="HearingAid"/> sent to AirPods that reported exactly that.</summary>
+    public static readonly byte[] HearingAidNotSetUp = Setting(HearingAidId, 0x02, 0x02);
+
     /// <summary>A reported 0x53 record with the calls and media flags set; every other byte unchanged.</summary>
     public static byte[] MediaAssist(ReadOnlySpan<byte> record, bool calls, bool media)
     {

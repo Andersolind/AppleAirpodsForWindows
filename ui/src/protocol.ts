@@ -141,6 +141,7 @@ export type ToastId =
   | 'connectFailed'
   | 'bluetoothOff'
   | 'micFailed'
+  | 'liveListenFailed'
   | 'lowLatencyFailed'
   | 'handsFreeFailed'
   | 'disconnectFailed'
@@ -197,6 +198,9 @@ export type Mixer = {
   enabled: boolean;
   hideDisconnected: boolean;
   hideDisabled: boolean;
+  liveListen: boolean;
+  // The mic Live Listen plays or would play.
+  liveListenMic: string | null;
 };
 
 export type HotkeyAction =
@@ -316,6 +320,7 @@ export type MainToHost =
       type:
         | 'setHeartRate'
         | 'setHearingAid'
+        | 'setLiveListen'
         | 'setAccent'
         | 'setStartup'
         | 'setCasePopup'

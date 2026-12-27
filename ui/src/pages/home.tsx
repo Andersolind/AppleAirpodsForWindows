@@ -343,6 +343,33 @@ export const createHome = (ctx: Ctx): Page => {
     .find((f) => f.def.key === 'heartRate')
     ?.row.append(hrLive, hrWait, hrNote);
 
+  // Hearing Aid itself, one press away; Media Assist stays on the Hearing Assistance page.
+  const hearingAid = createSwitchRow({
+    id: 'f-hearingAid',
+    title: 'features.hearingAid',
+    desc: null,
+    checking: true,
+    onChange: (on) => {
+      if (store.state) {
+        store.state.hearingAidEnabled = on;
+      }
+      post({ type: 'setHearingAid', value: on });
+      ctx.update('features');
+    },
+  });
+
+  // A mic of this PC played in the AirPods; the host turns it off when either goes away.
+  const liveListen = createSwitchRow({
+    id: 'f-liveListen',
+    title: 'features.liveListen',
+    desc: null,
+    onChange: (on) => {
+      store.mixer.liveListen = on;
+      post({ type: 'setLiveListen', value: on });
+      ctx.update('features');
+    },
+  });
+
   let hearingDesc!: HTMLSpanElement;
   let hearingArrow!: HTMLSpanElement;
   let hearingSpin!: HTMLSpanElement;
@@ -586,6 +613,7 @@ export const createHome = (ctx: Ctx): Page => {
   for (const f of features) {
     featList.append(f.row);
   }
+  featList.prepend(hearingAid.row, liveListen.row);
   featList.append(toHearing);
 
   const featBusy = createBusy(featList, []);
@@ -805,7 +833,36 @@ export const createHome = (ctx: Ctx): Page => {
       setChecked(f.input, !!value);
       setDisabled(f.input, !st || (!f.busy && notReady));
     }
-    const hearing = caps.has('hearingAid') || caps.has('mediaAssist');
+    const hasAid = caps.has('hearingAid');
+    setHidden(hearingAid.row, !hasAid);
+    if (hasAid) {
+      any = true;
+      const setUp = pods.hearingAidEnrolled !== false;
+      setText(
+        hearingAid.desc,
+        t(setUp ? 'features.hearingAidDesc' : 'hearing.tryAnyway'),
+      );
+      hearingAid.busy?.set(false, checking || notReady);
+      setChecked(
+        hearingAid.input,
+        pods.hearingAidEnrolled === true && pods.hearingAidEnabled,
+      );
+      setDisabled(
+        hearingAid.input,
+        !st || checking || notReady || st.hearingAidEnrolled === null,
+      );
+    }
+    const { liveListen: listening, liveListenMic: mic } = store.mixer;
+    any = true;
+    setText(
+      liveListen.desc,
+      mic === null
+        ? t('features.liveListenNoMic')
+        : t('features.liveListenDesc', { name: mic }),
+    );
+    setChecked(liveListen.input, listening);
+    setDisabled(liveListen.input, !st || (mic === null && !listening));
+    const hearing = hasAid || caps.has('mediaAssist');
     setHidden(toHearing, !hearing);
     if (hearing) {
       any = true;

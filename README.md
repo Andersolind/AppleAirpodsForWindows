@@ -1,4 +1,18 @@
 <!-- release: v0.4.5 -->
+# AppleAirpodsForWindows
+
+An unofficial, modified version of [WPods](https://github.com/FPNDev/wpods) by its author and contributors, changed in December 2026. It adds:
+
+- a Hearing Aid switch on the main page (set hearing up on an iPhone or iPad first)
+- Live Listen, which plays the PC's microphone in the AirPods
+- support for the MediaTek MT6639 / MT7927 Bluetooth adapter (`0489:E13A`), based on work by [Steph Ritchie](https://github.com/stef1949/wpods)
+
+Tested on one PC with AirPods Pro 3. It is not a medical device. See [what differs from WPods](docs/this-build.md). The licence stays [GPL-3.0](LICENSE).
+
+The original WPods README follows. Its download links lead to the official WPods, which does not have these changes.
+
+---
+
 <p align="center"><img src="docs/logo.png" width="128" alt="WPods logo"></p>
 
 <h1 align="center">WPods</h1>
