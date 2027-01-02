@@ -251,6 +251,28 @@ internal sealed class MessageWriter
         w.WriteEndArray();
     }
 
+    public static SampleFormat FormatOf(UiPrefs prefs) => TryParse(prefs.RecordFormat, out SampleFormat format) ? format : SampleFormat.Pcm16;
+
+    public static void WriteRecordingFile(Utf8JsonWriter w, RecordingFile file)
+    {
+        w.WriteString("file", file.Name);
+        w.WriteNumber("samples", file.Samples);
+        w.WriteString("format", Camel(file.Format));
+        w.WriteNumber("bytes", file.Bytes);
+    }
+
+    public static void WriteRecording(Utf8JsonWriter w, string name, RecordingStatus status, UiPrefs prefs)
+    {
+        w.WriteStartObject(name);
+        w.WriteString("state", Camel(status.State));
+        w.WriteNumber("seconds", status.Seconds);
+        w.WriteString("file", status.File is null ? null : Path.GetFileName(status.File));
+        w.WriteBoolean("failed", status.Failed);
+        w.WriteBoolean("raw", prefs.RecordRaw);
+        w.WriteString("format", Camel(FormatOf(prefs)));
+        w.WriteEndObject();
+    }
+
     /// <summary>A MicConfig object: modes (Apple's order), models per mode, enhancement (null = Off), keepStatic.</summary>
     public static void WriteMicConfig(Utf8JsonWriter w, string name, MicConfig config)
     {

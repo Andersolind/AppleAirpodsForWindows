@@ -31,7 +31,7 @@ internal sealed class Hotkeys
         "mixer.on", "mixer.off", "lowLatency.on", "lowLatency.off", "lowLatencyMic.on", "lowLatencyMic.off",
         "handsFree.on", "handsFree.off", "conversation.on", "conversation.off", "hearingAid.on", "hearingAid.off",
         "mediaAssist.on", "mediaAssist.off", "connection.on", "connection.off",
-        "window.toggle",
+        "record.toggle", "window.toggle",
     ];
 
     private const int FirstId = 100;

@@ -771,3 +771,60 @@ span.wp-menu__glyph {
     #cce3fd
   );
 }
+
+/* Recorder */
+.wp-record__btn {
+  flex: none;
+}
+.wp-record__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.wp-record__dot.is-on {
+  border-radius: 2px;
+}
+.wp-studio__time {
+  flex: 1;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wp-studio__wave {
+  cursor: text;
+  border-radius: var(--radius-sm);
+}
+.wp-studio__wave:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.wp-studio__readout {
+  font-variant-numeric: tabular-nums;
+}
+.wp-studio__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wp-studio__name {
+  overflow-wrap: anywhere;
+}
+.wp-studio__details {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3) var(--space-2);
+  margin: 0;
+}
+.wp-studio__details dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wp-record__btn:disabled,
+.wp-studio__tools .wp-btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}

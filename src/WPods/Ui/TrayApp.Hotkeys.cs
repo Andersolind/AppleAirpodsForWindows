@@ -81,6 +81,15 @@ internal sealed partial class TrayApp
                 ToggleMainFromHotkey();
                 continue;
             }
+            if (setting == "record")
+            {
+                bool started = _recorder.Status.State == RecordingState.Off;
+                items.Add(ToggleRecording()
+                    ? new OsdItem("mic", Text("record.title"), Text(started ? "record.osdOn" : "record.osdOff"), started ? "on" : "off")
+                    : new OsdItem("mic", Text("record.title"), Text("record.notConnected"), "fail"));
+                ShowOsd(items);
+                continue;
+            }
             int slot = items.Count;
             items.Add(null);
             void Pending(OsdItem item)

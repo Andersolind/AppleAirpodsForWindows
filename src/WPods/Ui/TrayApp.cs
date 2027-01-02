@@ -65,6 +65,7 @@ internal sealed partial class TrayApp : ApplicationContext
     private readonly ConversationDucker _ducker;
     private readonly Mixer _mixer;
     private readonly SpectrumMonitor _spectrum;
+    private readonly MicRecorder _recorder;
     private readonly Localization _locales;
     private readonly SynchronizationContext _ui;
     private readonly HostWindow _host;
@@ -122,6 +123,7 @@ internal sealed partial class TrayApp : ApplicationContext
         _ducker = ducker;
         _mixer = mixer;
         _spectrum = new SpectrumMonitor(mic, connections);
+        _recorder = new MicRecorder(mic);
         _locales = locales;
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         _ui = SynchronizationContext.Current!;
@@ -155,6 +157,8 @@ internal sealed partial class TrayApp : ApplicationContext
         mic.StageStopped += address => QueueToast("micModeStopped", address, "M3");
         keepAlive.Failed += OnLowLatencyFailed;
         mixer.Changed += () => MarkDirty(Dirty.Mixer);
+        _recorder.Levels += OnRecordingLevels;
+        _recorder.Changed += () => _ui.Post(_ => OnRecording(), null);
         _spectrum.Reading += reading => _ui.Post(_ => SendSpectrum(reading), null);
         nearby.OffersChanged += () => MarkDirty(Dirty.Offers);
         nearby.NearbyChanged += () => MarkDirty(Dirty.Devices);
@@ -214,6 +218,8 @@ internal sealed partial class TrayApp : ApplicationContext
     {
         session.Changed -= OnSessionChanged;
         MarkDirty(Dirty.Session);
+        // Gone AirPods end a recording; what there is is saved.
+        _ui.Post(_ => _recorder.Stop(), null);
     }
 
     private void OnSessionChanged(DeviceChange change)
@@ -626,6 +632,39 @@ internal sealed partial class TrayApp : ApplicationContext
         PostMain(_writer.End());
     }
 
+    // False: no AirPods to record.
+    private bool ToggleRecording()
+    {
+        if (_recorder.Status.State != RecordingState.Off)
+        {
+            _recorder.Stop();
+            return true;
+        }
+        if (_session is null)
+        {
+            return false;
+        }
+        _recorder.Start(_prefs.RecordRaw, MessageWriter.FormatOf(_prefs));
+        return true;
+    }
+
+    private void OnRecording()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+        SendRecording();
+        UpdateTray();
+    }
+
+    private void SendRecording()
+    {
+        Utf8JsonWriter w = _writer.Begin("recording");
+        MessageWriter.WriteRecording(w, "recording", _recorder.Status, _prefs);
+        PostMain(_writer.End());
+    }
+
     private void SendSpectrum(SpectrumReading reading)
     {
         // A reading still on its way after the page was left.
@@ -820,6 +859,10 @@ internal sealed partial class TrayApp : ApplicationContext
         AppendPart(parts, "battery.case", battery.CaseBattery);
         AppendPart(parts, "battery.max", battery.HeadphoneBattery);
         string tip = parts.Length == 0 ? name : name + "\n" + parts;
+        if (_recorder.Status.State != RecordingState.Off)
+        {
+            tip = Text("record.osdOn") + "\n" + tip;
+        }
         return tip.Length <= 127 ? tip : tip[..127];
     }
 
@@ -845,7 +888,9 @@ internal sealed partial class TrayApp : ApplicationContext
     {
         bool? hearingAid = _connections.Session?.State is { HearingAidEnrolled: true } s
             && (s.Capabilities & DeviceCapabilities.HearingAid) != 0 ? s.HearingAidEnabled : null;
-        int choice = TrayMenu.Show(_host.Handle, Text("tray.open"), Text("features.hearingAid"), hearingAid, Text("tray.startup"), StartupRegistration.IsEnabled(), Text("tray.quit"));
+        int choice = TrayMenu.Show(_host.Handle, Text("tray.open"), Text("features.hearingAid"), hearingAid,
+            Text(_recorder.Status.State == RecordingState.Off ? "tray.record" : "tray.recordStop"), _session is not null || _recorder.Status.State != RecordingState.Off,
+            Text("tray.startup"), StartupRegistration.IsEnabled(), Text("tray.quit"));
         Log.Info("ui", $"tray menu choice {choice}");
         switch (choice)
         {
@@ -854,6 +899,9 @@ internal sealed partial class TrayApp : ApplicationContext
                 break;
             case TrayMenu.HearingAid when hearingAid is { } on:
                 RunCommand((session, ct) => new ValueTask<bool>(session.SetHearingAidAsync(!on, ct)), Dirty.Settings);
+                break;
+            case TrayMenu.Record:
+                ToggleRecording();
                 break;
             case TrayMenu.Startup:
                 ToggleStartupFromTray();
@@ -934,6 +982,7 @@ internal sealed partial class TrayApp : ApplicationContext
         DestroyOsd();
         DestroyMain();
         _spectrum.Dispose();
+        _recorder.Dispose();
         await _mic.StopStreamAsync();
         // After the detach: the Mixer letting go of the mic earlier would START it again with low mic latency.
         await _connections.DisposeAsync();

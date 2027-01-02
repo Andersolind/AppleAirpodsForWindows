@@ -10,6 +10,10 @@
     <Compile Include="../../src/WPods/Audio/NoiseGuard.cs" Link="NoiseGuard.cs" />
     <Compile Include="../../src/WPods/Audio/NoiseRecovery.cs" Link="NoiseRecovery.cs" />
     <Compile Include="../../src/WPods/Audio/SpectrumAnalyzer.cs" Link="SpectrumAnalyzer.cs" />
+    <Compile Include="../../src/WPods/Audio/MicStage.cs" Link="MicStage.cs" />
+    <Compile Include="../../src/WPods/Audio/RecordingAnalysis.cs" Link="RecordingAnalysis.cs" />
+    <Compile Include="../../src/WPods/Audio/WavFormat.cs" Link="WavFormat.cs" />
+    <Compile Include="../../src/WPods/Audio/RecordingWriter.cs" Link="RecordingWriter.cs" />
     <Compile Include="../../src/WPods/Audio/SoftLimiter.cs" Link="SoftLimiter.cs" />
     <!-- FFmpeg, for the decoder tests; they are skipped when it has not been built. -->
     <Content Include="../../.build/native/bin/av*.dll;../../.build/native/bin/sw*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -12,13 +12,15 @@ internal static class SoftLimiter
     private const float Headroom = 1f - Knee;
     private const float FullScale = 32767f;
 
-    public static short ToPcm16(float sample)
+    public static short ToPcm16(float sample) => (short)MathF.Round(Limit(sample) * FullScale);
+
+    public static float Limit(float sample)
     {
         float magnitude = MathF.Abs(sample);
         if (magnitude > Knee)
         {
             sample = MathF.CopySign(Knee + Headroom * MathF.Tanh((magnitude - Knee) / Headroom), sample);
         }
-        return (short)MathF.Round(sample * FullScale);
+        return sample;
     }
 }

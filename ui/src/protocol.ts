@@ -144,6 +144,7 @@ export type ToastId =
   | 'bluetoothOff'
   | 'micFailed'
   | 'liveListenFailed'
+  | 'recordingFailed'
   | 'lowLatencyFailed'
   | 'handsFreeFailed'
   | 'disconnectFailed'
@@ -182,6 +183,47 @@ type Prefs = {
   accent: AccentRamp | null;
   visible: boolean;
 };
+
+// file: the one being written, or the last saved. raw: as captured, without 0.4.7's noise reduction.
+export type Recording = {
+  state: 'off' | 'starting' | 'on';
+  seconds: number;
+  file: string | null;
+  failed: boolean;
+  raw: boolean;
+  format: SampleFormat;
+};
+export type SampleFormat = 'pcm16' | 'pcm24' | 'float32';
+type RecordingFile = {
+  file: string;
+  samples: number;
+  format: SampleFormat;
+  bytes: number;
+};
+// Levels in dBFS (-120: silence), dc in percent of full scale.
+export type RecordingInfo = RecordingFile & {
+  peak: number;
+  rms: number;
+  lufs: number | null;
+  floor: number;
+  clipped: number;
+  dc: number;
+};
+// The studio page's data. Waveforms and audio are base64 of 16-bit little-endian values; a waveform has lowest and
+// highest value per column.
+export type StudioMessage =
+  | {
+      type: 'levels';
+      columns: string;
+      rms: number;
+      peak: number;
+      clipped: number;
+    }
+  | { type: 'recordings'; recordings: RecordingFile[] }
+  // null: the file is gone or not one of WPods' formats.
+  | { type: 'recordingInfo'; file: string; info: RecordingInfo | null }
+  | { type: 'peaks'; file: string; from: number; to: number; data: string }
+  | { type: 'audio'; code: string; data: string };
 
 export type SpectrumSource = 'mic' | 'processed' | 'playback';
 // bands: base64, one byte per logarithmic band from 50 Hz to 24 kHz, half dB steps from -100 dBFS. static: detected and muted.
@@ -242,6 +284,7 @@ export type HotkeyAction =
   | 'mediaAssist.off'
   | 'connection.on'
   | 'connection.off'
+  | 'record.toggle'
   | 'window.toggle';
 export type HotkeyStatus = 'ok' | 'toggle' | 'conflict' | 'taken' | 'reserved';
 // vk: Windows virtual-key code; mods: Alt 1, Ctrl 2, Shift 4, Win 8. `char` labels layout-dependent punctuation keys.
@@ -287,6 +330,7 @@ type MainInit = { type: 'init' } & Labels &
     micCatalog: MicCatalog;
     micConfig: MicConfig;
     mixer: Mixer;
+    recording: Recording;
     hotkeys: Hotkeys;
   };
 
@@ -312,6 +356,8 @@ export type HostToMain =
   | { type: 'micConfig'; config: MicConfig }
   | { type: 'micStage'; slot: MicSlot; id: string | null; state: StageLoad }
   | { type: 'mixer'; mixer: Mixer }
+  | { type: 'recording'; recording: Recording }
+  | StudioMessage
   | ({ type: 'spectrum' } & SpectrumReading)
   | { type: 'hotkeys'; hotkeys: Hotkeys }
   | { type: 'update'; update: UpdateInfo }
@@ -336,6 +382,10 @@ export type MainToHost =
         | 'setHearingAid'
         | 'setLiveListen'
         | 'setKeepStatic'
+        | 'setRecording'
+        | 'setRecordRaw'
+        // true while the studio page shows: levels are sent meanwhile.
+        | 'setStudio'
         | 'setAccent'
         | 'setStartup'
         | 'setCasePopup'
@@ -367,6 +417,23 @@ export type MainToHost =
   | { type: 'setMicModes'; modes: MicMode[] }
   | { type: 'setMicModel'; mode: MicMode; name: string }
   | { type: 'setEnhancement'; value: string | null }
+  | { type: 'listRecordings' }
+  | { type: 'setRecordFormat'; value: SampleFormat }
+  | {
+      type: 'openRecording' | 'showRecording' | 'deleteRecording';
+      name: string;
+    }
+  // [from, to, columns]
+  | { type: 'readPeaks'; name: string; value: [number, number, number] }
+  // [from, count]; the answer carries `code`.
+  | {
+      type: 'readAudio';
+      name: string;
+      code: string;
+      value: [number, number];
+    }
+  // [from, to]
+  | { type: 'saveClip'; name: string; value: [number, number] }
   // null: the page is left or paused.
   | { type: 'setSpectrum'; value: SpectrumSource | null }
   | { type: 'setMixerSource'; id: string; value: boolean }

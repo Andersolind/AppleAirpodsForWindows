@@ -80,7 +80,7 @@ public sealed class MicPipeline
     private const int TimingLogIntervalMs = 1000;
     // AirPods Pro 2 speech decodes at -33..-40 dBFS RMS, peaks -20..-26 dBFS; +12 dB puts it near -25 dBFS RMS
     // with peaks under the limiter knee. Applied after the mode model (loud speech would reach it above full scale).
-    private const float MakeUpGain = 4f;
+    internal const float MakeUpGain = 4f;
     // Audio queued longer than this is dropped, oldest first, so a stall does not add lasting delay.
     private const int MaxBacklogMs = 200;
     private static readonly long FrameBudgetTicks = Stopwatch.Frequency * Denoiser.FrameSize / 48_000;
@@ -174,6 +174,8 @@ public sealed class MicPipeline
     private bool _directListener;
     // The spectrum page shows this mic live.
     private bool _monitor;
+    // The recorder takes this mic.
+    private volatile bool _recording;
     // Low mic latency of the attached pair: the mic streams with nobody listening, so a recording starts at once.
     private bool _keepOn;
     // The AirPods' latest audio state report has their mic streaming.
@@ -225,7 +227,7 @@ public sealed class MicPipeline
     /// <summary>Each block of mic PCM (mono 48 kHz) as written to the virtual mic; raised on the mic thread, must not block.</summary>
     public event PcmHandler? Written;
 
-    public delegate void DecodedHandler(ReadOnlySpan<float> samples);
+    public delegate void DecodedHandler(ReadOnlySpan<float> samples, long position);
 
     /// <summary>Each block as decoded (mono 48 kHz), before static is muted and before any processing; as <see cref="Written"/>.</summary>
     public event DecodedHandler? Decoded;
@@ -578,6 +580,20 @@ public sealed class MicPipeline
         }
     }
 
+    /// <summary>The recorder takes this mic: it streams meanwhile, and static does not restart the stream.</summary>
+    public void SetRecording(bool on)
+    {
+        lock (_lock)
+        {
+            if (_recording == on)
+            {
+                return;
+            }
+            _recording = on;
+            ApplyCaptureLocked(on ? "recording started" : "recording stopped");
+        }
+    }
+
     // Called by VirtualMic under its lock; this lock is never held while calling into VirtualMic.
     private void OnCaptureChanged(CaptureState state)
     {
@@ -590,7 +606,7 @@ public sealed class MicPipeline
 
     private void ApplyCaptureLocked(string reason)
     {
-        bool capturing = _appCapture == CaptureState.Capturing || _directListener || _monitor;
+        bool capturing = _appCapture == CaptureState.Capturing || _directListener || _monitor || _recording;
         Log.Info("mic", $"{reason}: capturing={capturing}, session={(_session is { } s ? Mac.Format(s.Address) + " " + s.State.Status : "none")}, startSent={_startSent}");
         if (capturing != _capturing)
         {
@@ -1322,7 +1338,7 @@ public sealed class MicPipeline
         {
             _inputMeter.Add(sample);
         }
-        Decoded?.Invoke(_pcm.AsSpan(_fill, samples));
+        Decoded?.Invoke(_pcm.AsSpan(_fill, samples), _position + _fill);
         _unitLength = au.Length;
         Guard(_pcm.AsSpan(_fill, samples), now);
         _fill += samples;
@@ -1346,6 +1362,11 @@ public sealed class MicPipeline
                 break;
         }
         StaticMuted = _guard.Muted;
+        if (_recording)
+        {
+            // A restart would cut a hole into the recording.
+            return;
+        }
         switch (_recovery.Next(_guard.Muted, now))
         {
             case RecoveryStep.ResetDecoder:

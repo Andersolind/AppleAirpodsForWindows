@@ -18,6 +18,7 @@ const ACTIONS: Record<ToastId, ToastAction | null> = {
   bluetoothOff: 'openSettings',
   micFailed: null,
   liveListenFailed: null,
+  recordingFailed: null,
   lowLatencyFailed: null,
   handsFreeFailed: null,
   disconnectFailed: null,

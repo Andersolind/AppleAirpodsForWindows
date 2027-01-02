@@ -21,6 +21,7 @@ import type { Ctx, Page, PageName } from './pages/page';
 import { createPairGuide } from './pages/pairGuide';
 import { createRestartNeeded } from './pages/restartNeeded';
 import { createSpectrum } from './pages/spectrum';
+import { createStudio } from './pages/studio';
 import { createWindowsSettings } from './pages/windowsSettings';
 import type { HostToMain } from './protocol';
 import { apply, current, dirty, mark, type Section, store } from './state';
@@ -53,6 +54,7 @@ const ROUTES: Record<PageName, Route> = {
     parent: 'home',
   },
   micModes: { create: createMicModes, title: 'mic.modes', parent: 'windows' },
+  studio: { create: createStudio, title: 'studio.title', parent: 'home' },
   spectrum: { create: createSpectrum, title: 'spectrum.title', parent: 'home' },
   mixer: { create: createMixer, title: 'mixer.title', parent: 'windows' },
   hotkeys: { create: createHotkeys, title: 'hotkeys.title', parent: 'windows' },

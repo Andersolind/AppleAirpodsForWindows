@@ -14,6 +14,7 @@ export type PageName =
   | 'enhancement'
   | 'micModes'
   | 'spectrum'
+  | 'studio'
   | 'mixer'
   | 'hotkeys'
   | 'legal';

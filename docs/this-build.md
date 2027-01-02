@@ -18,6 +18,11 @@ Based on [WPods](https://github.com/FPNDev/wpods) 0.4.5 plus one later upstream 
   AirPods. WPods now silences the bursts, mutes the noise within about 0.4 seconds, and tries a new decoder and stream
   restarts. Loud steady broadband noise right at the mic (a hair dryer) can be muted too. What causes the noise is not
   known. `tests/WPods.Audio.Tests` covers the detection.
+- **Record your AirPods** (0.5.0): from the home page, the tray menu or a hotkey (none set by default), to a WAV file in
+  `Music\WPods`. Takes the mic before the static guard, either with the noise reduction Wide Spectrum had by default in
+  0.4.7 or raw, as 16-bit, 24-bit or 32-bit float. The Recording studio page has meters, a live waveform, playback, a
+  waveform that zooms to single samples, measurements (peak, RMS, LUFS, noise floor, clipping, DC) and saves selections
+  as clips. Recording does not change what apps and the Mixer get. Not available with HD voice.
 - **Let static through** (0.4.9): a checkbox on the Live spectrum page turns that guard off while Wide Spectrum runs, so
   the mic sounds as in 0.4.7. Off by default.
 - **Live spectrum** (0.4.8): level, spectrum and spectrogram of the AirPods' mic before and after processing, and of what
@@ -32,6 +37,8 @@ On one PC with `0489:E13A` and AirPods Pro 3:
 - Connecting and changing noise control (0.4.5).
 - Hearing Aid, set up on an iPhone or iPad first: sounds the same from the PC, by ear (0.4.6).
 - Live Listen with a USB microphone, by ear (0.4.7).
+- Recording and playback in the studio, 16-bit and 32-bit float: complete files without gaps (0.5.0).
+- The static guard silenced one real burst at +15.8 dBFS (0.5.0).
 - Start-up recovery: the adapter did not answer after an update and came back by itself in about 21 seconds (0.4.7).
 
 Not tested on the AirPods: whether a stream restart ends the static (0.4.8; only signals made for the tests were used).

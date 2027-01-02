@@ -216,6 +216,120 @@ Check("Analyzer: about 23 readings a second, whatever the block size", () =>
     }
 });
 
+Check("Recording: static and speech are written as they came, in a valid WAV", () =>
+{
+    float[] x = [.. Speech(Rate, -30, 30), .. White(Rate, -20.3, 31)];
+    (byte[] wav, short[] pcm) = Record(w => Feed(w, x, 1000), null, 1f);
+    Assert(wav.AsSpan(0, 4).SequenceEqual("RIFF"u8) && wav.AsSpan(8, 8).SequenceEqual("WAVEfmt "u8), "header");
+    Assert(BitConverter.ToUInt32(wav, 4) == wav.Length - 8 && BitConverter.ToUInt32(wav, 40) == wav.Length - 44, "sizes");
+    Assert(BitConverter.ToUInt16(wav, 22) == 1 && BitConverter.ToUInt32(wav, 24) == Rate && BitConverter.ToUInt16(wav, 34) == 16, "format");
+    Assert(pcm.SequenceEqual(x.Select(SoftLimiter.ToPcm16)), "samples");
+});
+Check("Recording: lost audio becomes silence of the same length; a new stream simply continues", () =>
+{
+    float[] x = Tone(Au * 10, 1000, -12);
+    short[] pcm = Record(w =>
+    {
+        w.Write(x, 0);
+        w.Write(x, x.Length + 1440);
+        w.Write(x, 1_000_000_000);
+        w.Write(x, 5);
+    }, null, 1f).Pcm;
+    Assert(pcm.Length == 4 * x.Length + 1440, $"{pcm.Length} samples");
+    Assert(pcm.AsSpan(x.Length, 1440).IndexOfAnyExcept((short)0) < 0, "silent gap");
+    Assert(pcm[^1] == SoftLimiter.ToPcm16(x[^1]), "tail kept");
+});
+Check("Recording: gain and stage apply; bursts, NaN and infinity stay in range", () =>
+{
+    float[] x = [0.1f, float.NaN, float.PositiveInfinity, 20.4f, -1e7f, 0.1f];
+    short[] pcm = Record(w => w.Write(x, 0), new Halve(), 4f).Pcm;
+    Assert(pcm[0] == SoftLimiter.ToPcm16(0.2f) && pcm[1] == 0 && pcm[2] == 0 && pcm[5] == pcm[0], "values");
+    Assert(pcm[3] > 32_000 && pcm[4] < -32_000, "limited");
+});
+Check("Recording: a file cut off by a crash still plays up to the last second", () =>
+{
+    var stream = new MemoryStream();
+    var writer = new RecordingWriter(stream, null, 1f);
+    Feed(writer, White(5 * Rate, -20.3, 32), 0);
+    byte[] cut = stream.ToArray();
+    uint data = BitConverter.ToUInt32(cut, 40);
+    Assert(data >= 4 * Rate * 2 && data <= cut.Length - 44, $"{data} bytes");
+});
+Check("Studio: 16-bit, 24-bit and 32-bit float files read back with their own precision", () =>
+{
+    float[] x = [.. Speech(Rate, -30, 40), 0.5f, -0.5f];
+    foreach ((SampleFormat format, double error) in new[] { (SampleFormat.Pcm16, 1 / 20_000.0), (SampleFormat.Pcm24, 1 / 4_000_000.0), (SampleFormat.Float32, 0) })
+    {
+        using WavReader wav = Wav(x, format);
+        var y = new float[x.Length];
+        Assert(wav.Format == format && wav.Samples == x.Length && wav.Read(0, y) == x.Length, $"{format} length");
+        for (int i = 0; i < x.Length; i++)
+        {
+            Assert(Math.Abs(x[i] - y[i]) <= error, $"{format} at {i}");
+        }
+    }
+    using WavReader loud = Wav([3f, -3f], SampleFormat.Float32);
+    var z = new float[2];
+    loud.Read(0, z);
+    Assert(z[0] == 3f && z[1] == -3f, "float keeps levels above full scale");
+});
+Check("Studio: other files are refused, and a header promising too much is not believed", () =>
+{
+    Assert(WavReader.Open(new MemoryStream(new byte[500])) is null, "zeros");
+    Assert(WavReader.Open(new MemoryStream([1, 2, 3])) is null, "short");
+    byte[] cut = WavBytes(new float[1000], SampleFormat.Pcm16)[..^200];
+    Assert(WavReader.Open(new MemoryStream(cut))!.Samples == 900, "cut file");
+});
+Check("Studio: peak, RMS, loudness, noise floor, clipping and DC of known signals", () =>
+{
+    // BS.1770: a 997 Hz sine at 0 dBFS in one channel is -3.01 LUFS.
+    using WavReader tone = Wav(Tone(5 * Rate, 997, -20), SampleFormat.Float32);
+    RecordingAnalysis a = RecordingAnalysis.Of(tone);
+    Assert(Math.Abs(a.PeakDb + 20) < 0.01 && Math.Abs(a.RmsDb + 23.01) < 0.01, $"{a.PeakDb} {a.RmsDb}");
+    Assert(a.Lufs is { } lufs && Math.Abs(lufs + 23.01) < 0.05, $"{a.Lufs} LUFS");
+    Assert(a.Clipped == 0 && MathF.Abs(a.DcPercent) < 0.01f, "clean");
+    using WavReader gated = Wav([.. Tone(5 * Rate, 997, -20), .. new float[20 * Rate]], SampleFormat.Float32);
+    a = RecordingAnalysis.Of(gated);
+    Assert(a.Lufs is { } g && Math.Abs(g + 23.01) < 0.2, $"silence is gated: {a.Lufs}");
+    Assert(a.NoiseFloorDb == RecordingAnalysis.FloorDb, "floor");
+    using WavReader noise = Wav(White(3 * Rate, -60, 41), SampleFormat.Float32);
+    Assert(Math.Abs(RecordingAnalysis.Of(noise).NoiseFloorDb + 60) < 1, "noise floor");
+    using WavReader bad = Wav([1f, -1f, 0.5f, 0.5f], SampleFormat.Float32);
+    a = RecordingAnalysis.Of(bad);
+    Assert(a.Clipped == 2 && Math.Abs(a.DcPercent - 25) < 0.01, $"clipped {a.Clipped}, dc {a.DcPercent}");
+    using WavReader empty = Wav([], SampleFormat.Pcm16);
+    a = RecordingAnalysis.Of(empty);
+    Assert(a.Lufs is null && a.PeakDb == RecordingAnalysis.FloorDb, "empty");
+});
+Check("Studio: the waveform shows a single-sample click at every zoom, and exact samples up close", () =>
+{
+    var x = new float[30 * Rate + 77];
+    x[1_000_003] = 0.75f;
+    using WavReader wav = Wav(x, SampleFormat.Float32);
+    RecordingAnalysis a = RecordingAnalysis.Of(wav);
+    foreach ((long from, long to) in new[] { (0L, (long)x.Length), (900_000, 1_100_000), (1_000_000, 1_000_010), (1_000_003, 1_000_004) })
+    {
+        short[] c = a.Columns(wav, from, to, 300);
+        Assert(c.Max() == RecordingAnalysis.ToShort(0.75f), $"{from}..{to}");
+    }
+    Assert(a.Columns(wav, x.Length - 5, x.Length, 300).All(v => v == 0), "end");
+});
+Check("Studio: a clip is the same samples, bit for bit, in the same format", () =>
+{
+    float[] x = White(Rate, -12, 42);
+    foreach (SampleFormat format in Enum.GetValues<SampleFormat>())
+    {
+        using WavReader wav = Wav(x, format);
+        var target = new MemoryStream();
+        wav.CopyRange(1000, 31_000, target);
+        using WavReader clip = WavReader.Open(new MemoryStream(target.ToArray()))!;
+        var whole = new float[30_000];
+        var part = new float[30_000];
+        wav.Read(1000, whole);
+        Assert(clip.Samples == 30_000 && clip.Format == format && clip.Read(0, part) == 30_000 && whole.AsSpan().SequenceEqual(part), $"{format}");
+    }
+});
+
 Console.WriteLine($"{passed} audio tests passed, {skipped} skipped.");
 
 void Check(string name, Action test)
@@ -271,6 +385,37 @@ static SpectrumAnalyzer Analyze(float[] x)
     Assert(a.Push(ref rest), "a reading");
     return a;
 }
+
+static void Feed(RecordingWriter writer, float[] x, long position)
+{
+    for (int at = 0; at < x.Length; at += Au)
+    {
+        writer.Write(x.AsSpan(at, Math.Min(Au, x.Length - at)), position + at);
+    }
+}
+
+static (byte[] Wav, short[] Pcm) Record(Action<RecordingWriter> feed, IMicStage? stage, float gain)
+{
+    var stream = new MemoryStream();
+    using (var writer = new RecordingWriter(stream, stage, gain))
+    {
+        feed(writer);
+    }
+    byte[] wav = stream.ToArray();
+    return (wav, System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(wav.AsSpan(44)).ToArray());
+}
+
+static byte[] WavBytes(float[] x, SampleFormat format)
+{
+    var stream = new MemoryStream();
+    using (var writer = new RecordingWriter(stream, null, 1f, format))
+    {
+        writer.Write(x, 0);
+    }
+    return stream.ToArray();
+}
+
+static WavReader Wav(float[] x, SampleFormat format) => WavReader.Open(new MemoryStream(WavBytes(x, format)))!;
 
 static float Gain(double db) => (float)Math.Pow(10, db / 20);
 
@@ -359,6 +504,17 @@ static float[] Speech(int count, double rmsDb, int seed)
     double rms = Math.Sqrt(x.Sum(v => (double)v * v) / count);
     float gain = (float)(Gain(rmsDb) / rms);
     return [.. x.Select(v => Math.Clamp(v * gain, -1f, 1f))];
+}
+
+internal sealed class Halve : IMicStage
+{
+    public void Process(Span<float> frame)
+    {
+        foreach (ref float sample in frame)
+        {
+            sample /= 2;
+        }
+    }
 }
 
 internal sealed class SkipException(string message) : Exception(message);

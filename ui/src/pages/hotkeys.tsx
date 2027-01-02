@@ -149,6 +149,7 @@ const GROUPS: GroupDef[] = [
   {
     title: 'app.name',
     rows: [
+      { action: 'record.toggle', title: 'hotkeys.record', icon: 'mic' },
       { action: 'window.toggle', title: 'hotkeys.window', icon: 'window' },
     ],
   },

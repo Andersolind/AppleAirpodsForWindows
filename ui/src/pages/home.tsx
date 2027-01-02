@@ -404,6 +404,50 @@ export const createHome = (ctx: Ctx): Page => {
     </button>
   ) as HTMLButtonElement;
 
+  let recordDesc!: HTMLSpanElement;
+  let recordLabel!: HTMLSpanElement;
+  let recordDot!: HTMLSpanElement;
+  const recordButton = (
+    <button
+      type="button"
+      class="wp-btn wp-btn--secondary wp-record__btn"
+      onclick={() => {
+        post({
+          type: 'setRecording',
+          value: store.recording.state === 'off',
+        });
+      }}
+    >
+      <span class="wp-record__dot" ref={recordDot} />
+      <span ref={recordLabel} />
+    </button>
+  ) as HTMLButtonElement;
+  const toStudio = PickerRow('studio.title', () => {
+    ctx.go('studio');
+  });
+  const renderRecording = (): void => {
+    const r = store.recording;
+    const d = current();
+    const on = r.state !== 'off';
+    setText(recordLabel, t(on ? 'record.stop' : 'record.start'));
+    setClass(recordDot, 'is-on', on);
+    setDisabled(recordButton, !on && !(d && live(d)));
+    const time = `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}`;
+    setText(
+      recordDesc,
+      r.state === 'starting'
+        ? t('record.starting')
+        : on
+          ? t('record.recording', { time })
+          : r.failed
+            ? t('record.failed')
+            : r.file
+              ? t('record.saved', { file: r.file, time })
+              : t('record.desc'),
+    );
+    setText(toStudio.desc, t('studio.desc'));
+  };
+
   const toControls = NavRow({
     icon: 'press',
     title: 'controls.title',
@@ -566,6 +610,16 @@ export const createHome = (ctx: Ctx): Page => {
           </div>
           {toEnhancement.el}
           {toSpectrum.el}
+          <div class="wp-row wp-row--stack">
+            <div class="wp-row__head">
+              <div class="wp-row__text">
+                <span class="wp-row__title" l:text="record.title" />
+                <span class="wp-row__desc" role="status" ref={recordDesc} />
+              </div>
+              {recordButton}
+            </div>
+          </div>
+          {toStudio.el}
           <div class="wp-row" ref={micNoteRow}>
             {Note({ label: 'mic.note' })}
           </div>
@@ -903,7 +957,12 @@ export const createHome = (ctx: Ctx): Page => {
   return {
     el,
     sections: {
-      hero: renderHero,
+      recording: renderRecording,
+      hero: () => {
+        renderHero();
+        // Recording needs connected AirPods.
+        renderRecording();
+      },
       update: () => {
         const u = store.update;
         const show = u.available !== null && u.available !== u.dismissed;
@@ -940,6 +999,8 @@ export const createHome = (ctx: Ctx): Page => {
           return toEnhancement.el;
         case 'spectrum':
           return toSpectrum.el;
+        case 'studio':
+          return toStudio.el;
         case 'legal':
           return legal.link;
         default:

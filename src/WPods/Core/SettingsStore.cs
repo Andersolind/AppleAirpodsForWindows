@@ -60,6 +60,10 @@ public sealed record UiPrefs
     public bool MixerHideDisconnected { get; init; }
     /// <summary>The Mixer page hides endpoints disabled in Windows (picked ones always show).</summary>
     public bool MixerHideDisabled { get; init; }
+    /// <summary>Recordings are kept as captured, without the noise reduction of WPods 0.4.7.</summary>
+    public bool RecordRaw { get; init; }
+    /// <summary>"pcm16", "pcm24" or "float32".</summary>
+    public string RecordFormat { get; init; } = "pcm16";
 }
 
 /// <summary>

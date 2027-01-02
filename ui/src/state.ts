@@ -16,6 +16,9 @@ import type {
   MicSlot,
   MicStatus,
   Mixer,
+  Recording,
+  RecordingInfo,
+  StudioMessage,
   SpectrumReading,
   State,
   ToastId,
@@ -37,6 +40,8 @@ export type Section =
   | 'update'
   | 'mixer'
   | 'spectrum'
+  | 'recording'
+  | 'studio'
   | 'hotkeys';
 type Entry = Device & { capSet: Set<Capability> };
 
@@ -117,6 +122,20 @@ export const store = {
     liveListen: false,
     liveListenMic: null,
   } as Mixer,
+  recording: {
+    state: 'off',
+    seconds: 0,
+    file: null,
+    failed: false,
+    raw: false,
+    format: 'pcm16',
+  } as Recording,
+  recordings: [] as Omit<
+    RecordingInfo,
+    'peak' | 'rms' | 'lufs' | 'floor' | 'clipped' | 'dc'
+  >[],
+  // Answers the studio page has not taken yet.
+  studio: [] as StudioMessage[],
   // Readings the spectrum page has not drawn yet.
   spectrum: [] as SpectrumReading[],
   hotkeySounds: true,
@@ -299,6 +318,7 @@ export const apply = (msg: HostToMain): void => {
       store.micCatalog = msg.micCatalog;
       applyMicConfig(msg.micConfig);
       store.mixer = msg.mixer;
+      store.recording = msg.recording;
       applyHotkeys(msg.hotkeys);
       store.micLoading.mode = null;
       store.micLoading.enhancement = null;
@@ -389,6 +409,22 @@ export const apply = (msg: HostToMain): void => {
     case 'mixer':
       store.mixer = msg.mixer;
       mark('mixer', 'features');
+      break;
+    case 'recordings':
+      store.recordings = msg.recordings;
+      store.studio.push(msg);
+      mark('studio');
+      break;
+    case 'levels':
+    case 'recordingInfo':
+    case 'peaks':
+    case 'audio':
+      store.studio.push(msg);
+      mark('studio');
+      break;
+    case 'recording':
+      store.recording = msg.recording;
+      mark('recording');
       break;
     case 'spectrum':
       store.spectrum.push(msg);

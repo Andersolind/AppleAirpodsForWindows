@@ -179,6 +179,7 @@ internal sealed partial class TrayApp
         Log.Info("ui", "main window: destroy");
         // A new page starts on Home.
         _spectrum.Show(SpectrumSource.None);
+        _studioOpen = false;
         _hotkeys.Pause(false);
         _main = null;
         _mainShown = false;
@@ -287,6 +288,7 @@ internal sealed partial class TrayApp
         MessageWriter.WriteMicCatalog(w);
         MessageWriter.WriteMicConfig(w, "micConfig", _settings.Mic);
         MessageWriter.WriteMixer(w, _mixer, _settings, _prefs);
+        MessageWriter.WriteRecording(w, "recording", _recorder.Status, _prefs);
         MessageWriter.WriteHotkeys(w, _hotkeys, _settings.Hotkeys.Sounds);
         w.WriteBoolean("visible", _mainShown);
         PostMain(_writer.End());
@@ -309,6 +311,7 @@ internal sealed partial class TrayApp
         SendAdapter();
         SendRestart();
         SendHotkeys();
+        SendRecording();
         Utf8JsonWriter w = _writer.Begin("accent");
         MessageWriter.WriteAccent(w, _accent);
         PostMain(_writer.End());

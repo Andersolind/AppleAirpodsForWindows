@@ -126,6 +126,28 @@ internal sealed partial class TrayApp
                 || (m.Value.ValueKind == JsonValueKind.String && MicCatalog.FindEnhancement(m.Value.GetString()!) is not null):
                 SaveMicConfig(_settings.Mic with { Enhancement = m.Value.GetString() });
                 break;
+            case "setRecording" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                // The page's wish against the state now, which a tray or hotkey toggle may just have changed.
+                if (m.Value.GetBoolean() == (_recorder.Status.State == RecordingState.Off))
+                {
+                    ToggleRecording();
+                }
+                SendRecording();
+                break;
+            case "setRecordRaw" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                SavePrefs(_prefs with { RecordRaw = m.Value.GetBoolean() });
+                SendRecording();
+                break;
+            case "setRecordFormat" when m.Value.ValueKind == JsonValueKind.String && MessageWriter.TryParse(m.Value.GetString(), out SampleFormat format):
+                SavePrefs(_prefs with { RecordFormat = MessageWriter.Camel(format) });
+                SendRecording();
+                break;
+            case "setStudio" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                _studioOpen = m.Value.GetBoolean();
+                break;
+            case "listRecordings" or "openRecording" or "showRecording" or "deleteRecording" or "readPeaks" or "readAudio" or "saveClip":
+                OnStudioMessage(m);
+                break;
             case "setKeepStatic" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 SaveMicConfig(_settings.Mic with { KeepStatic = m.Value.GetBoolean() });
                 break;

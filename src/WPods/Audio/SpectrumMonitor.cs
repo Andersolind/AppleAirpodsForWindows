@@ -95,7 +95,7 @@ internal sealed class SpectrumMonitor : IDisposable
         }
     }
 
-    private void OnDecoded(ReadOnlySpan<float> samples)
+    private void OnDecoded(ReadOnlySpan<float> samples, long position)
     {
         if (_source == SpectrumSource.Mic)
         {

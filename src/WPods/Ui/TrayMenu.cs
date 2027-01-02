@@ -12,6 +12,7 @@ internal static unsafe partial class TrayMenu
     public const int Startup = 2;
     public const int Quit = 3;
     public const int HearingAid = 4;
+    public const int Record = 5;
 
     private const uint MfString = 0x0000;
     private const uint MfGrayed = 0x0001;
@@ -63,13 +64,15 @@ internal static unsafe partial class TrayMenu
     /// Shows the menu at the cursor and returns the chosen command (0 = dismissed). A null
     /// <paramref name="hearingAidOn"/> grays the Hearing Aid item: not connected, or hearing is not set up.
     /// </summary>
-    public static int Show(nint owner, string open, string hearingAid, bool? hearingAidOn, string startup, bool startupChecked, string quit)
+    public static int Show(nint owner, string open, string hearingAid, bool? hearingAidOn, string record, bool canRecord,
+        string startup, bool startupChecked, string quit)
     {
         nint menu = CreatePopupMenu();
         try
         {
             AppendMenu(menu, MfString, Open, open);
             AppendMenu(menu, MfString | (hearingAidOn switch { null => MfGrayed, true => MfChecked, false => 0u }), HearingAid, hearingAid);
+            AppendMenu(menu, MfString | (canRecord ? 0u : MfGrayed), Record, record);
             AppendMenu(menu, MfSeparator, 0, null);
             AppendMenu(menu, MfString | (startupChecked ? MfChecked : 0), Startup, startup);
             AppendMenu(menu, MfSeparator, 0, null);
