@@ -718,6 +718,17 @@ span.wp-menu__glyph {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.wp-spectrum__check {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.wp-spectrum__check:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .wp-spectrum__foot {
   display: flex;
   align-items: center;

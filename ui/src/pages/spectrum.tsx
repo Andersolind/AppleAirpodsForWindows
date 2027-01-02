@@ -2,7 +2,7 @@
 import { Choice } from '../components/choiceList';
 import { Note } from '../components/common';
 import { createSegmented } from '../components/segmented';
-import { setHidden, setText } from '../dom';
+import { setChecked, setHidden, setText } from '../dom';
 import { post } from '../host';
 import { bindText, type LabelKey, t } from '../i18n';
 import type { SpectrumReading, SpectrumSource } from '../protocol';
@@ -177,6 +177,7 @@ export const createSpectrum = (ctx: Ctx): Page => {
   let readout!: HTMLSpanElement;
   let tuneNote!: HTMLParagraphElement;
   let tuneList!: HTMLDivElement;
+  let keepStaticList!: HTMLDivElement;
   const staticNote = Note({ label: 'spectrum.static', warning: true });
   staticNote.setAttribute('role', 'status');
 
@@ -250,8 +251,36 @@ export const createSpectrum = (ctx: Ctx): Page => {
         />
         <p class="wp-group__foot" ref={tuneNote} />
       </section>
+      <section class="wp-group">
+        <div class="wp-list" ref={keepStaticList} />
+      </section>
     </div>
   ) as HTMLDivElement;
+
+  const keepStatic = (
+    <input
+      type="checkbox"
+      class="wp-spectrum__check"
+      aria-describedby="spectrumKeepStaticDesc"
+      onchange={() => {
+        store.micConfig.keepStatic = keepStatic.checked;
+        post({ type: 'setKeepStatic', value: keepStatic.checked });
+      }}
+    />
+  ) as HTMLInputElement;
+  keepStaticList.append(
+    <label class="wp-row">
+      {keepStatic}
+      <span class="wp-row__text">
+        <span class="wp-row__title" l:text="spectrum.keepStatic" />
+        <span
+          class="wp-row__desc"
+          id="spectrumKeepStaticDesc"
+          l:text="spectrum.keepStaticDesc"
+        />
+      </span>
+    </label>,
+  );
 
   const check = createCheck();
   const rows = new Map<string, HTMLButtonElement>();
@@ -463,6 +492,7 @@ export const createSpectrum = (ctx: Ctx): Page => {
     check(
       on ? (rows.get(store.micConfig.models.wideSpectrum) ?? null) : null,
     );
+    setChecked(keepStatic, store.micConfig.keepStatic);
     setText(tuneNote, t(on ? 'spectrum.tuneDesc' : 'spectrum.tuneOther'));
   };
 

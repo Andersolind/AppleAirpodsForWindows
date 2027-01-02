@@ -88,6 +88,27 @@ Check("Muting and unmuting never click", () =>
         Assert(MathF.Abs(y[i] - y[i - 1]) < natural * 1.5f, $"step at {i}");
     }
 });
+Check("Turned off (\"Let static through\"), static and bursts pass bit for bit, as in 0.4.7", () =>
+{
+    var guard = new NoiseGuard { Enabled = false };
+    float[] x = [.. White(3 * Rate, -20.3, 20), .. White(Rate, 10, 21), .. Speech(Rate, -30, 22)];
+    (float[] y, List<(int At, GuardEvent Event)> events) = Run(guard, x);
+    Assert(events.Count == 0 && !guard.Muted, "nothing detected");
+    Assert(x.AsSpan().SequenceEqual(y), "unchanged");
+});
+Check("Turned off while muted, static is heard again after a short fade; turned back on, it is muted again", () =>
+{
+    var guard = new NoiseGuard();
+    float[] x = White(Rate, -20.3, 23);
+    Run(guard, x);
+    Assert(guard.Muted, "muted");
+    guard.Enabled = false;
+    float[] y = Run(guard, x).Output;
+    Assert(!guard.Muted && MathF.Abs(y[0]) < 0.01f, "fades in");
+    Assert(x.AsSpan(NoiseGuard.FadeSamples).SequenceEqual(y.AsSpan(NoiseGuard.FadeSamples)), "then unchanged");
+    guard.Enabled = true;
+    Assert(Run(guard, x).Events is [(_, GuardEvent.NoiseStarted)], "muted again");
+});
 Check("Reset starts clean", () =>
 {
     var guard = new NoiseGuard();

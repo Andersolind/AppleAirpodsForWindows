@@ -60,6 +60,7 @@ internal sealed class NoiseGuard
     private int _hold;
     private float _corrupt;
     private float _gain = 1f;
+    private volatile bool _enabled = true;
 
     public NoiseGuard()
     {
@@ -73,6 +74,16 @@ internal sealed class NoiseGuard
     /// <summary>The stream is static and muted.</summary>
     public bool Muted { get; private set; }
 
+    /// <summary>
+    /// Off: samples pass untouched, static and bursts included, and nothing is detected. Turned off while muted, the
+    /// audio fades in. Any thread.
+    /// </summary>
+    public bool Enabled
+    {
+        get => _enabled;
+        set => _enabled = value;
+    }
+
     /// <summary>Forgets everything (a new stream).</summary>
     public void Reset()
     {
@@ -84,6 +95,14 @@ internal sealed class NoiseGuard
 
     public GuardEvent Process(Span<float> samples)
     {
+        if (!_enabled)
+        {
+            _filled = _noisy = _clean = _hold = 0;
+            _corrupt = 0f;
+            Muted = false;
+            Fade(samples);
+            return GuardEvent.None;
+        }
         if (IsCorrupt(samples))
         {
             samples.Clear();

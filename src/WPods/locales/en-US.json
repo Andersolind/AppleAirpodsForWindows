@@ -135,6 +135,8 @@
     "spectrum.private": "Shown live only. Nothing is recorded or saved, and the microphone stops when you leave this page.",
     "spectrum.tune": "Fine-tune Wide Spectrum",
     "spectrum.tuneDesc": "How much steady background noise to take out. Pick one and compare \"Mic in\" with \"Mic out\".",
+    "spectrum.keepStatic": "Let static through",
+    "spectrum.keepStaticDesc": "Like WPods 0.4.7: static is not detected or muted while Wide Spectrum is on. It can be loud.",
     "spectrum.tuneOther": "Wide Spectrum is off right now. Picking a strength turns it on.",
     "spectrum.webrtc-ns": "Strongest noise reduction",
     "spectrum.webrtc-ns-high": "Strong",

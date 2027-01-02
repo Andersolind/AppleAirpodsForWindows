@@ -251,7 +251,7 @@ internal sealed class MessageWriter
         w.WriteEndArray();
     }
 
-    /// <summary>A MicConfig object: modes (Apple's order), models per mode, enhancement (null = Off).</summary>
+    /// <summary>A MicConfig object: modes (Apple's order), models per mode, enhancement (null = Off), keepStatic.</summary>
     public static void WriteMicConfig(Utf8JsonWriter w, string name, MicConfig config)
     {
         w.WriteStartObject(name);
@@ -271,6 +271,7 @@ internal sealed class MessageWriter
         }
         w.WriteEndObject();
         w.WriteString("enhancement", config.Enhancement);
+        w.WriteBoolean("keepStatic", config.KeepStatic);
         w.WriteEndObject();
     }
 

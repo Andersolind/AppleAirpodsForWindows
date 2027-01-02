@@ -68,6 +68,8 @@ export type MicConfig = {
   modes: MicMode[];
   models: Record<MicMode, string>;
   enhancement: string | null;
+  // Wide Spectrum lets static through instead of muting it.
+  keepStatic: boolean;
 };
 export type StemMode =
   'off' | 'noiseCancellation' | 'transparency' | 'adaptive';
@@ -333,6 +335,7 @@ export type MainToHost =
         | 'setHeartRate'
         | 'setHearingAid'
         | 'setLiveListen'
+        | 'setKeepStatic'
         | 'setAccent'
         | 'setStartup'
         | 'setCasePopup'

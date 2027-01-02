@@ -106,6 +106,7 @@ export const store = {
     modes: [],
     models: { standard: '', voiceIsolation: '', wideSpectrum: '' },
     enhancement: null,
+    keepStatic: false,
   } as MicConfig,
   micEnabled: new Set<MicMode>(),
   mixer: {

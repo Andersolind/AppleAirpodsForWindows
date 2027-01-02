@@ -18,6 +18,8 @@ Based on [WPods](https://github.com/FPNDev/wpods) 0.4.5 plus one later upstream 
   AirPods. WPods now silences the bursts, mutes the noise within about 0.4 seconds, and tries a new decoder and stream
   restarts. Loud steady broadband noise right at the mic (a hair dryer) can be muted too. What causes the noise is not
   known. `tests/WPods.Audio.Tests` covers the detection.
+- **Let static through** (0.4.9): a checkbox on the Live spectrum page turns that guard off while Wide Spectrum runs, so
+  the mic sounds as in 0.4.7. Off by default.
 - **Live spectrum** (0.4.8): level, spectrum and spectrogram of the AirPods' mic before and after processing, and of what
   the PC plays in them. Also picks how strongly Wide Spectrum reduces noise. Nothing is recorded.
 - **No self-update**: official releases lack the adapter support above, so installing one could leave Bluetooth

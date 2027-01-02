@@ -1490,6 +1490,12 @@ public sealed class MicPipeline
     private void RequestStagesLocked(MicConfig config)
     {
         MicMode mode = config.EffectiveMode(_mode);
+        bool guard = !(config.KeepStatic && mode == MicMode.WideSpectrum);
+        if (_guard.Enabled != guard)
+        {
+            Log.Info("mic", guard ? "static guard on" : "static guard off: Wide Spectrum lets static through");
+            _guard.Enabled = guard;
+        }
         _model.RequestLocked(MicCatalog.FindModel(mode, config.Models[mode]));
         _enhancement.RequestLocked(config.Enhancement is { } id ? MicCatalog.FindEnhancement(id) : null);
     }

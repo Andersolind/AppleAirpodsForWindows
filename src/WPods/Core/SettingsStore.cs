@@ -96,6 +96,9 @@ public sealed record HotkeyConfig(IReadOnlyDictionary<string, Shortcut>? Binding
 /// </summary>
 public sealed record MicConfig(IReadOnlySet<MicMode> Modes, IReadOnlyDictionary<MicMode, string> Models, string? Enhancement)
 {
+    /// <summary>Wide Spectrum lets static from the AirPods' mic stream through, as WPods 0.4.7 did. Off: it is muted.</summary>
+    public bool KeepStatic { get; init; }
+
     public static readonly MicMode[] AllModes = Enum.GetValues<MicMode>();
 
     public static readonly MicConfig Default = new(new HashSet<MicMode>(AllModes), AllModes.ToDictionary(m => m, MicCatalog.DefaultModel), null);
@@ -675,7 +678,7 @@ public sealed class SettingsStore
             Log.Warn("settings", $"mic enhancement {enhancement} unknown, using Off");
             enhancement = null;
         }
-        return new MicConfig(modes, models, enhancement);
+        return new MicConfig(modes, models, enhancement) { KeepStatic = file.KeepStatic ?? false };
     }
 
     private static MicFile SaveMic(MicConfig config)
@@ -691,7 +694,7 @@ public sealed class SettingsStore
             }
             models[name] = config.Models[mode];
         }
-        return new MicFile { Modes = modes, Models = models, Enhancement = config.Enhancement };
+        return new MicFile { Modes = modes, Models = models, Enhancement = config.Enhancement, KeepStatic = config.KeepStatic ? true : null };
     }
 
     private static string ModeName(MicMode mode) => JsonNamingPolicy.CamelCase.ConvertName(mode.ToString());
@@ -912,6 +915,8 @@ internal sealed class MicFile
     /// <summary>Model id per lower-camel mode name.</summary>
     public Dictionary<string, string>? Models { get; set; }
     public string? Enhancement { get; set; }
+    /// <summary>Only Wide Spectrum; missing = false.</summary>
+    public bool? KeepStatic { get; set; }
 }
 
 /// <summary>settings.json "mixer": picked endpoint IDs and volume (percent) per endpoint ID.</summary>
