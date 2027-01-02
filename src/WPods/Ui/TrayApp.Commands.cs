@@ -133,6 +133,12 @@ internal sealed partial class TrayApp
                 }
                 SendMixer();
                 break;
+            case "setSpectrum" when m.Value.ValueKind == JsonValueKind.Null:
+                _spectrum.Show(SpectrumSource.None);
+                break;
+            case "setSpectrum" when m.Value.ValueKind == JsonValueKind.String && MessageWriter.TryParse(m.Value.GetString(), out SpectrumSource source):
+                _spectrum.Show(source);
+                break;
             case "setMixerSource" when m.Id is not null && m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
                 _mixer.SetPicked(m.Id, m.Value.GetBoolean());
                 SendMixer();

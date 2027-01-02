@@ -54,7 +54,7 @@ public sealed class MicPipeline
     private const int HeaderLength = 22;
     private const int RecordHeaderLength = 5; // u32 LE timestamp + u8 AU length
     private const uint AuTicks = 180;
-    private const int PcmCapacity = 2048;
+    internal const int PcmCapacity = 2048;
     private const int StallAfterMs = 8000;
     private const int RestartEveryMs = 5000;
     // A START gets the AirPods' mic-on report within MicOnReportMs (seen 90-350 ms) unless they ignored it, then audio
@@ -74,6 +74,8 @@ public sealed class MicPipeline
     // within that time, and a START in between makes the AirPods drop the link.
     private const int HandsFreeHoldMs = 3000;
     private const int MaxConsecutiveErrors = 8;
+    // Between STOP and START when the stream is restarted because of static.
+    private const int RestartPauseMs = 500;
     private const int LevelLogIntervalMs = 60_000;
     private const int TimingLogIntervalMs = 1000;
     // AirPods Pro 2 speech decodes at -33..-40 dBFS RMS, peaks -20..-26 dBFS; +12 dB puts it near -25 dBFS RMS
@@ -121,6 +123,13 @@ public sealed class MicPipeline
     private long _position = -1;
     private uint _nextTimestamp;
     private int _errors;
+    // Static from the AirPods' stream: muted by the guard while the recovery tries to get a clean stream back.
+    private readonly NoiseGuard _guard = new();
+    private readonly NoiseRecovery _recovery = new();
+    private int _corruptUnits;
+    private int _unitLength;
+    // Replace the decoder before the next packet.
+    private bool _resetDecoder;
     private LevelMeter _inputMeter;
     private LevelMeter _outputMeter;
     private long _levelLogTick;
@@ -163,6 +172,8 @@ public sealed class MicPipeline
     private volatile bool _capturing;
     private CaptureState _appCapture = CaptureState.Idle;
     private bool _directListener;
+    // The spectrum page shows this mic live.
+    private bool _monitor;
     // Low mic latency of the attached pair: the mic streams with nobody listening, so a recording starts at once.
     private bool _keepOn;
     // The AirPods' latest audio state report has their mic streaming.
@@ -213,6 +224,14 @@ public sealed class MicPipeline
 
     /// <summary>Each block of mic PCM (mono 48 kHz) as written to the virtual mic; raised on the mic thread, must not block.</summary>
     public event PcmHandler? Written;
+
+    public delegate void DecodedHandler(ReadOnlySpan<float> samples);
+
+    /// <summary>Each block as decoded (mono 48 kHz), before static is muted and before any processing; as <see cref="Written"/>.</summary>
+    public event DecodedHandler? Decoded;
+
+    /// <summary>The stream is static right now and muted.</summary>
+    public bool StaticMuted { get; private set; }
 
     /// <summary>
     /// Load state of a slot's newest request (pair address, 0 after detach; option id). The last argument is the failure
@@ -360,6 +379,10 @@ public sealed class MicPipeline
         _downlink = null;
         _voice?.Dispose();
         _voice = null;
+        _guard.Reset();
+        _recovery.Reset();
+        _resetDecoder = false;
+        StaticMuted = false;
         _fill = 0;
         _position = -1;
         lock (_lock)
@@ -541,6 +564,20 @@ public sealed class MicPipeline
         }
     }
 
+    /// <summary>The spectrum page shows this mic: it streams meanwhile.</summary>
+    public void SetMonitor(bool on)
+    {
+        lock (_lock)
+        {
+            if (_monitor == on)
+            {
+                return;
+            }
+            _monitor = on;
+            ApplyCaptureLocked(on ? "spectrum shows the mic" : "spectrum stopped showing the mic");
+        }
+    }
+
     // Called by VirtualMic under its lock; this lock is never held while calling into VirtualMic.
     private void OnCaptureChanged(CaptureState state)
     {
@@ -553,7 +590,7 @@ public sealed class MicPipeline
 
     private void ApplyCaptureLocked(string reason)
     {
-        bool capturing = _appCapture == CaptureState.Capturing || _directListener;
+        bool capturing = _appCapture == CaptureState.Capturing || _directListener || _monitor;
         Log.Info("mic", $"{reason}: capturing={capturing}, session={(_session is { } s ? Mac.Format(s.Address) + " " + s.State.Status : "none")}, startSent={_startSent}");
         if (capturing != _capturing)
         {
@@ -639,7 +676,7 @@ public sealed class MicPipeline
             long now = Environment.TickCount64;
             if (!_startSent)
             {
-                TryStartLocked(session, "Hands-Free hold ended");
+                TryStartLocked(session, "hold or restart pause ended");
                 return;
             }
             if (_hdVoice)
@@ -875,6 +912,16 @@ public sealed class MicPipeline
             ResetStream();
             _decoder?.Flush();
             _position = -1;
+            if (!_guard.Muted)
+            {
+                _guard.Reset();
+            }
+        }
+        if (_resetDecoder)
+        {
+            _resetDecoder = false;
+            _decoder?.Dispose();
+            _decoder = null;
         }
         if (_decoder is null && !TryCreateNative())
         {
@@ -1275,9 +1322,56 @@ public sealed class MicPipeline
         {
             _inputMeter.Add(sample);
         }
+        Decoded?.Invoke(_pcm.AsSpan(_fill, samples));
+        _unitLength = au.Length;
+        Guard(_pcm.AsSpan(_fill, samples), now);
         _fill += samples;
         Emit(now);
         return true;
+    }
+
+    // Mutes static before it is amplified and played, and tries to get a clean stream back.
+    private void Guard(Span<float> samples, long now)
+    {
+        switch (_guard.Process(samples))
+        {
+            case GuardEvent.Corrupt:
+                _corruptUnits++;
+                break;
+            case GuardEvent.NoiseStarted:
+                Log.Warn("mic", $"static in the AirPods' mic stream, muted (input {_inputMeter.Peek()}, unit {_unitLength} bytes, {_corruptUnits} bursts)");
+                break;
+            case GuardEvent.NoiseEnded:
+                Log.Info("mic", $"static ended after {_recovery.Restarts} stream restarts, mic back on");
+                break;
+        }
+        StaticMuted = _guard.Muted;
+        switch (_recovery.Next(_guard.Muted, now))
+        {
+            case RecoveryStep.ResetDecoder:
+                Log.Info("mic", "static: new decoder");
+                _resetDecoder = true;
+                break;
+            case RecoveryStep.RestartStream:
+                _resetDecoder = true;
+                RestartStream();
+                break;
+        }
+    }
+
+    // Mic thread: STOP now, START shortly after from the timer.
+    private void RestartStream()
+    {
+        lock (_lock)
+        {
+            if (!_startSent || _hdVoice || !StreamingLocked || _session is not { } session)
+            {
+                return;
+            }
+            _ = StopLocked(session, $"static, restart {_recovery.Restarts}");
+            _flush = true;
+            ArmLocked(RestartPauseMs);
+        }
     }
 
     // Without stages everything is written at once; otherwise whole 480-sample frames are written.
@@ -1327,6 +1421,11 @@ public sealed class MicPipeline
         if (now - _levelLogTick >= LevelLogIntervalMs)
         {
             _levelLogTick = now;
+            if (_corruptUnits > 0)
+            {
+                Log.Warn("mic", $"last minute: {_corruptUnits} bursts in the AirPods' mic stream silenced");
+                _corruptUnits = 0;
+            }
             Log.Info("mic", $"level in {_inputMeter.Take()} | out {_outputMeter.Take()} | model {_model.ActiveOption?.Id ?? "none"}, enhancement {_enhancement.ActiveOption?.Id ?? "off"}, gain {MakeUpGain:0.00}");
         }
         if (now - _timingLogTick >= TimingLogIntervalMs)
@@ -1677,6 +1776,8 @@ public sealed class MicPipeline
             _peak = MathF.Max(_peak, MathF.Abs(sample));
             _count++;
         }
+
+        public readonly string Peek() => _count == 0 ? "no samples" : $"rms {Dbfs(Math.Sqrt(_sum / _count)):0.0} dBFS, peak {Dbfs(_peak):0.0} dBFS";
 
         public string Take()
         {

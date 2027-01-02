@@ -64,6 +64,7 @@ internal sealed partial class TrayApp : ApplicationContext
     private readonly MicPipeline _mic;
     private readonly ConversationDucker _ducker;
     private readonly Mixer _mixer;
+    private readonly SpectrumMonitor _spectrum;
     private readonly Localization _locales;
     private readonly SynchronizationContext _ui;
     private readonly HostWindow _host;
@@ -120,6 +121,7 @@ internal sealed partial class TrayApp : ApplicationContext
         _mic = mic;
         _ducker = ducker;
         _mixer = mixer;
+        _spectrum = new SpectrumMonitor(mic, connections);
         _locales = locales;
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         _ui = SynchronizationContext.Current!;
@@ -153,6 +155,7 @@ internal sealed partial class TrayApp : ApplicationContext
         mic.StageStopped += address => QueueToast("micModeStopped", address, "M3");
         keepAlive.Failed += OnLowLatencyFailed;
         mixer.Changed += () => MarkDirty(Dirty.Mixer);
+        _spectrum.Reading += reading => _ui.Post(_ => SendSpectrum(reading), null);
         nearby.OffersChanged += () => MarkDirty(Dirty.Offers);
         nearby.NearbyChanged += () => MarkDirty(Dirty.Devices);
         Program.ActivationRequested += () => _ui.Post(static s => ((TrayApp)s!).ShowMain(), this);
@@ -623,6 +626,23 @@ internal sealed partial class TrayApp : ApplicationContext
         PostMain(_writer.End());
     }
 
+    private void SendSpectrum(SpectrumReading reading)
+    {
+        // A reading still on its way after the page was left.
+        if (reading.Source != _spectrum.Source)
+        {
+            return;
+        }
+        Utf8JsonWriter w = _writer.Begin("spectrum");
+        w.WriteString("source", MessageWriter.Camel(reading.Source));
+        w.WriteBase64String("bands", reading.Bands);
+        w.WriteNumber("rms", MathF.Round(reading.RmsDb, 1));
+        w.WriteNumber("peak", MathF.Round(reading.PeakDb, 1));
+        w.WriteNumber("hz", MathF.Round(reading.StrongestHz));
+        w.WriteBoolean("static", reading.Static);
+        PostMain(_writer.End());
+    }
+
     private void SendToast(string id, ulong device, string? code = null)
     {
         string codeTag = code is null ? "" : $" code={code}";
@@ -913,6 +933,7 @@ internal sealed partial class TrayApp : ApplicationContext
         DestroyPopup();
         DestroyOsd();
         DestroyMain();
+        _spectrum.Dispose();
         await _mic.StopStreamAsync();
         // After the detach: the Mixer letting go of the mic earlier would START it again with low mic latency.
         await _connections.DisposeAsync();

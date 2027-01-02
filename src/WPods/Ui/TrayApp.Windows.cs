@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
+using WPods.Audio;
 using WPods.Core;
 using WPods.Nearby;
 
@@ -69,6 +70,7 @@ internal sealed partial class TrayApp
             window.Pane.SetVisible(true);
             _mainShown = true;
             window.Show();
+            _spectrum.Pause(window.WindowState == FormWindowState.Minimized);
             if (window.Pane.Ready)
             {
                 if (_mainInitSent)
@@ -93,6 +95,8 @@ internal sealed partial class TrayApp
         var pane = new WebPane(OnMainMessage, OnPaneFailed);
         var window = new MainWindow(MainBounds(), MainBackground, Dark, Text("app.name"), _appIcon, pane);
         window.CloseRequested += HideMain;
+        // Nobody sees the live spectrum of a minimized window: the mic it opened is let go.
+        window.Resize += (_, _) => _spectrum.Pause(!_mainShown || window.WindowState == FormWindowState.Minimized);
         window.HeightChanged += OnMainHeightChanged;
         _main = window;
         _mainShown = true;
@@ -134,6 +138,7 @@ internal sealed partial class TrayApp
         _hotkeys.Pause(false);
         PostVisibility(window.Pane, false);
         _mainShown = false;
+        _spectrum.Pause(true);
         window.Hide();
         window.Pane.SetVisible(false);
         _suspendPending = true;
@@ -172,6 +177,8 @@ internal sealed partial class TrayApp
             _mainPosition = window.Location;
         }
         Log.Info("ui", "main window: destroy");
+        // A new page starts on Home.
+        _spectrum.Show(SpectrumSource.None);
         _hotkeys.Pause(false);
         _main = null;
         _mainShown = false;

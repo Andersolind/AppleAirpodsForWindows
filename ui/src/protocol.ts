@@ -181,6 +181,17 @@ type Prefs = {
   visible: boolean;
 };
 
+export type SpectrumSource = 'mic' | 'processed' | 'playback';
+// bands: base64, one byte per logarithmic band from 50 Hz to 24 kHz, half dB steps from -100 dBFS. static: detected and muted.
+export type SpectrumReading = {
+  source: SpectrumSource;
+  bands: string;
+  rms: number;
+  peak: number;
+  hz: number;
+  static: boolean;
+};
+
 type MixerFlow = 'input' | 'output';
 type MixerState = 'active' | 'disabled' | 'notPresent' | 'unplugged';
 export type MixerDevice = {
@@ -299,6 +310,7 @@ export type HostToMain =
   | { type: 'micConfig'; config: MicConfig }
   | { type: 'micStage'; slot: MicSlot; id: string | null; state: StageLoad }
   | { type: 'mixer'; mixer: Mixer }
+  | ({ type: 'spectrum' } & SpectrumReading)
   | { type: 'hotkeys'; hotkeys: Hotkeys }
   | { type: 'update'; update: UpdateInfo }
   | { type: 'adapter'; unsupported: boolean }
@@ -352,6 +364,8 @@ export type MainToHost =
   | { type: 'setMicModes'; modes: MicMode[] }
   | { type: 'setMicModel'; mode: MicMode; name: string }
   | { type: 'setEnhancement'; value: string | null }
+  // null: the page is left or paused.
+  | { type: 'setSpectrum'; value: SpectrumSource | null }
   | { type: 'setMixerSource'; id: string; value: boolean }
   // preview: live while dragging, not saved; set: on release, saved.
   | { type: 'previewMixerVolume' | 'setMixerVolume'; id: string; value: number }

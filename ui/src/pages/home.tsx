@@ -273,6 +273,9 @@ export const createHome = (ctx: Ctx): Page => {
   const toEnhancement = PickerRow('mic.enhancement', () => {
     ctx.go('enhancement');
   });
+  const toSpectrum = PickerRow('spectrum.title', () => {
+    ctx.go('spectrum');
+  });
   const micSide = createSegmented<MicSide>({
     name: 'micSide',
     legend: 'mic.side',
@@ -562,6 +565,7 @@ export const createHome = (ctx: Ctx): Page => {
             {micMode.el}
           </div>
           {toEnhancement.el}
+          {toSpectrum.el}
           <div class="wp-row" ref={micNoteRow}>
             {Note({ label: 'mic.note' })}
           </div>
@@ -785,6 +789,7 @@ export const createHome = (ctx: Ctx): Page => {
     const processed = mic !== 'unsupported';
     setHidden(micModeRow, !processed || enabled.size < 2);
     setHidden(toEnhancement.el, !processed);
+    setHidden(toSpectrum.el, !processed);
     setHidden(micNoteRow, !processed);
     for (const mode of [
       'standard',
@@ -798,6 +803,7 @@ export const createHome = (ctx: Ctx): Page => {
     const loading = !!st && store.micLoading.mode !== null;
     setClass(micModeSpin, 'is-busy', loading);
     setAttr(micMode.el, 'aria-busy', loading ? 'true' : null);
+    setText(toSpectrum.desc, t('spectrum.desc'));
     setText(toEnhancement.desc, enhancementName(store.micConfig.enhancement));
     setHidden(micSideRow, !capsOf(d).has('micSide'));
     micSide.lock(!st || !st.ready);
@@ -932,6 +938,8 @@ export const createHome = (ctx: Ctx): Page => {
           return menu.button;
         case 'enhancement':
           return toEnhancement.el;
+        case 'spectrum':
+          return toSpectrum.el;
         case 'legal':
           return legal.link;
         default:

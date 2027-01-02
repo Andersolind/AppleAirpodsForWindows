@@ -16,6 +16,7 @@ import type {
   MicSlot,
   MicStatus,
   Mixer,
+  SpectrumReading,
   State,
   ToastId,
   UpdateInfo,
@@ -35,6 +36,7 @@ export type Section =
   | 'firstRun'
   | 'update'
   | 'mixer'
+  | 'spectrum'
   | 'hotkeys';
 type Entry = Device & { capSet: Set<Capability> };
 
@@ -63,6 +65,8 @@ const ALL_SECTIONS: Section[] = [
   'mixer',
   'hotkeys',
 ];
+
+const SPECTRUM_BACKLOG = 50;
 
 export const store = {
   ready: false,
@@ -112,6 +116,8 @@ export const store = {
     liveListen: false,
     liveListenMic: null,
   } as Mixer,
+  // Readings the spectrum page has not drawn yet.
+  spectrum: [] as SpectrumReading[],
   hotkeySounds: true,
   hotkeys: new Map<HotkeyAction, HotkeyItem>(),
   micLoading: { mode: null, enhancement: null } as Record<
@@ -382,6 +388,13 @@ export const apply = (msg: HostToMain): void => {
     case 'mixer':
       store.mixer = msg.mixer;
       mark('mixer', 'features');
+      break;
+    case 'spectrum':
+      store.spectrum.push(msg);
+      if (store.spectrum.length > SPECTRUM_BACKLOG) {
+        store.spectrum.shift();
+      }
+      mark('spectrum');
       break;
     case 'hotkeys':
       applyHotkeys(msg.hotkeys);

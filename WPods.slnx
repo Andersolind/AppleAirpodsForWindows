@@ -4,5 +4,6 @@
   </Configurations>
   <Project Path="src/WPods/WPods.csproj" />
   <Project Path="src/WPods.Service/WPods.Service.csproj" />
+  <Project Path="tests/WPods.Audio.Tests/WPods.Audio.Tests.csproj" />
   <Project Path="tests/WPods.Service.Tests/WPods.Service.Tests.csproj" />
 </Solution>

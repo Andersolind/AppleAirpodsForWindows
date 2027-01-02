@@ -49,7 +49,10 @@ internal static class MicCatalog
 
     public static readonly MicOption[] WideSpectrum =
     [
-        new("webrtc-ns", "WebRTC HPF + NS very high", Light, 1, 0, 7, WebRtcApm.NoiseSuppressor),
+        new("webrtc-ns", "WebRTC HPF + NS very high", Light, 1, 0, 7, () => WebRtcApm.NoiseSuppressor(3)),
+        new("webrtc-ns-high", "WebRTC HPF + NS high", Light, 1, 0, 7, () => WebRtcApm.NoiseSuppressor(2)),
+        new("webrtc-ns-moderate", "WebRTC HPF + NS moderate", Light, 1, 0, 7, () => WebRtcApm.NoiseSuppressor(1)),
+        new("webrtc-ns-low", "WebRTC HPF + NS low", Light, 1, 0, 7, () => WebRtcApm.NoiseSuppressor(0)),
         new("wiener", "Residual filter (Wiener)", Light, 1, 0, 10, () => new ResidualFilterStage()),
         new("raw", "Raw", Light, 1, 0, 0, null),
     ];

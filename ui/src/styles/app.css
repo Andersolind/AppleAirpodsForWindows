@@ -697,3 +697,66 @@ span.wp-menu__glyph {
 .wp-meter__bar.is-on {
   background: var(--text-secondary);
 }
+/* Live spectrum */
+.wp-spectrum__canvas {
+  display: block;
+  width: 100%;
+  touch-action: none;
+}
+.wp-spectrum__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.wp-spectrum__tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wp-spectrum__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wp-spectrum__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 20px;
+}
+.wp-spectrum__readout {
+  white-space: nowrap;
+}
+.wp-spectrum__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.wp-spectrum__ramp {
+  width: 56px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--surface-card),
+    #cce3fd,
+    #84b9f3,
+    #338ced,
+    #1b64be,
+    #0e3d7e
+  );
+  box-shadow: 0 0 0 1px var(--separator);
+}
+[data-theme='dark'] .wp-spectrum__ramp {
+  background: linear-gradient(
+    to right,
+    var(--surface-card),
+    #0e3d7e,
+    #1b64be,
+    #338ced,
+    #84b9f3,
+    #cce3fd
+  );
+}

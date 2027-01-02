@@ -21,13 +21,14 @@ internal sealed unsafe partial class WebRtcApm : IMicStage
     }
 
     /// <summary>
-    /// WebRTC's high-pass filter, then the stationary noise suppressor at kVeryHigh (Wiener-type gain from a quantile
+    /// WebRTC's high-pass filter, then the stationary noise suppressor at <paramref name="level"/>: 0 low (about 6 dB),
+    /// 1 moderate (12 dB), 2 high (18 dB), 3 very high (21 dB) (Wiener-type gain from a quantile
     /// noise estimate and a speech/noise likelihood model, computed on the 0-8 kHz band and applied to the upper bands
     /// too). No AEC, no AGC.
     /// </summary>
-    public static WebRtcApm NoiseSuppressor() =>
+    public static WebRtcApm NoiseSuppressor(int level) =>
         // Level: AudioProcessing::Config::NoiseSuppression::Level (kLow 0, kModerate 1, kHigh 2, kVeryHigh 3).
-        new(wapm_create(3, 1), "WebRTC audio processing");
+        new(wapm_create(level, 1), "WebRTC audio processing");
 
     /// <summary>
     /// WebRTC AGC2 (AudioProcessing GainController2): the adaptive digital controller (RNN voice activity detector,

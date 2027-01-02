@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Signal code only: made-up signals, never a microphone, an output or Bluetooth. -->
+    <Compile Include="../../src/WPods/Audio/AacDecoder.cs" Link="AacDecoder.cs" />
+    <Compile Include="../../src/WPods/Audio/Dsp/Fft.cs" Link="Fft.cs" />
+    <Compile Include="../../src/WPods/Audio/NoiseGuard.cs" Link="NoiseGuard.cs" />
+    <Compile Include="../../src/WPods/Audio/NoiseRecovery.cs" Link="NoiseRecovery.cs" />
+    <Compile Include="../../src/WPods/Audio/SpectrumAnalyzer.cs" Link="SpectrumAnalyzer.cs" />
+    <Compile Include="../../src/WPods/Audio/SoftLimiter.cs" Link="SoftLimiter.cs" />
+    <!-- FFmpeg, for the decoder tests; they are skipped when it has not been built. -->
+    <Content Include="../../.build/native/bin/av*.dll;../../.build/native/bin/sw*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

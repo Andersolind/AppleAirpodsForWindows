@@ -126,7 +126,7 @@ Features show only when your AirPods model supports them. See [Supported AirPods
 
 - **Standard:** GTCRN-vd 16k + HB gain (default), GTCRN 16k + HB passthrough.
 - **Voice Isolation:** DPDFNet-8 48k (default), DPDFNet-8 48k 4 threads, DPDFNet-2 48k, NSNet2 48k, FastEnhancer-L/M/S/B/T 48k, DFN3 + residual filter.
-- **Wide Spectrum:** WebRTC HPF + NS very high (default), Residual filter (Wiener), Raw (no processing).
+- **Wide Spectrum:** WebRTC HPF + NS very high (default), high, moderate or low, Residual filter (Wiener), Raw (no processing).
 
 </details>
 

@@ -13,6 +13,13 @@ Based on [WPods](https://github.com/FPNDev/wpods) 0.4.5 plus one later upstream 
   Mixer page, else the first one, is never saved, and stops when the AirPods or the mic go away.
 - **Start-up recovery** (0.4.7): when the MT6639 does not answer through WinUSB, its native driver starts it once before
   the next try.
+- **Static guard** (0.4.8): after an AirPod is taken out or the active one changes, the AirPods' mic stream can decode to
+  bursts far above full scale, or to loud steady white noise until they reconnect. The Mixer then plays it back into the
+  AirPods. WPods now silences the bursts, mutes the noise within about 0.4 seconds, and tries a new decoder and stream
+  restarts. Loud steady broadband noise right at the mic (a hair dryer) can be muted too. What causes the noise is not
+  known. `tests/WPods.Audio.Tests` covers the detection.
+- **Live spectrum** (0.4.8): level, spectrum and spectrogram of the AirPods' mic before and after processing, and of what
+  the PC plays in them. Also picks how strongly Wide Spectrum reduces noise. Nothing is recorded.
 - **No self-update**: official releases lack the adapter support above, so installing one could leave Bluetooth
   without a working adapter. See `Updater.Supported`.
 
@@ -25,7 +32,8 @@ On one PC with `0489:E13A` and AirPods Pro 3:
 - Live Listen with a USB microphone, by ear (0.4.7).
 - Start-up recovery: the adapter did not answer after an update and came back by itself in about 21 seconds (0.4.7).
 
-Not tested: a full PC restart with 0.4.7, sleep and wake, and the Hearing Aid item in the tray menu. The installer is
+Not tested on the AirPods: whether a stream restart ends the static (0.4.8; only signals made for the tests were used).
+Also not tested: a full PC restart with 0.4.7, sleep and wake, and the Hearing Aid item in the tray menu. The installer is
 unsigned.
 
 ## Building
